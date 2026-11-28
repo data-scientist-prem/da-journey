@@ -229,6 +229,7 @@ details.mini summary{cursor:pointer;font-weight:650;font-size:.88rem;min-height:
 .opt.wrong{border-color:var(--danger);background:var(--danger-soft)}
 .opt .k{font-weight:800;color:var(--muted);min-width:18px}
 .opt code{font-family:var(--mono);font-size:.85rem}
+.opt code.ws{white-space:pre}
 
 /* progress */
 .kpi b{font-family:var(--head);font-size:1.6rem;font-weight:800;display:block;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -415,7 +416,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.11.28-2';
+const APP_VER='2026.11.28-3';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -1315,16 +1316,18 @@ function drillView(s){const box=h('div',{class:'stack'});const head=h('div',{});
 /* ---------- quiz ---------- */
 function hashStr(s){let x=2166136261;for(const c of s){x^=c.charCodeAt(0);x=Math.imul(x,16777619)}return x>>>0}
 function shuffled(n,seed){const a=[...Array(n).keys()];let x=seed||1;for(let i=n-1;i>0;i--){x=(Math.imul(x,1103515245)+12345)>>>0;const j=x%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+/* Options whose only difference is spaces (leading, trailing or repeated) collapse to the same text in HTML, so they must be shown with visible space dots. Guarded in build/lang_guard.py (28 Nov 2026). */
+function wsSensitive(opts){return opts.some(o=>/^\s|\s$|\s{2,}/.test(o))}
 function quizView(s){const qs=s.quiz;const st={i:0,score:0,ans:[]};const box=h('div',{class:'card'});const prev=S.quiz[s.id];
  const start=()=>{st.i=0;st.score=0;st.ans=[];draw()};
  const intro=()=>{box.innerHTML='';add(box,[h('h3',{text:'Quiz · '+qs.length+' questions'}),h('p',{class:'muted',text:prev?`Last time ${prev.last}/${prev.total}, best ${prev.best}/${prev.total} (${prev.att} attempts).`:'You get an explanation after each answer.'}),h('button',{class:'btn primary',onclick:start},ic('play','sm'),prev?'Retake quiz':'Start quiz')])};
- const draw=()=>{box.innerHTML='';if(st.i>=qs.length){finish();return}const q=qs[st.i];const order=shuffled(q.opts.length,hashStr(q.id||q.q));let picked=null;
+ const draw=()=>{box.innerHTML='';if(st.i>=qs.length){finish();return}const q=qs[st.i];const order=shuffled(q.opts.length,hashStr(q.id||q.q));let picked=null;const wsSens=wsSensitive(q.opts);
   const opts=h('div',{});const why=h('div',{});const nextB=h('button',{class:'btn primary',hidden:true,onclick:()=>{st.i++;draw()}},st.i===qs.length-1?'Finish':'Next',ic('right','sm'));
   order.forEach((oi,k)=>{const b=h('button',{class:'opt',onclick:()=>{if(picked!=null)return;picked=oi;const ok=oi===q.a;if(ok)st.score++;st.ans.push(ok);
     opts.querySelectorAll('.opt').forEach(x=>{const o=+x.dataset.o;if(o===q.a)x.classList.add('right');else if(o===oi)x.classList.add('wrong');x.disabled=true});
-    Sfx.play(ok?'correct':'wrong');add(why,[h('div',{class:'note '+(ok?'green':'amber'),style:{marginTop:'6px'}},h('b',{text:ok?'Correct! ':'Wrong. '}),q.why||'')]);nextB.hidden=false;nextB.focus()},'data-o':String(oi)},h('span',{class:'k',text:'ABCD'[k]}),h('code',{text:q.opts[oi]}));add(opts,[b])});
+    Sfx.play(ok?'correct':'wrong');add(why,[h('div',{class:'note '+(ok?'green':'amber'),style:{marginTop:'6px'}},h('b',{text:ok?'Correct! ':'Wrong. '}),q.why||'')]);nextB.hidden=false;nextB.focus()},'data-o':String(oi)},h('span',{class:'k',text:'ABCD'[k]}),h('code',{class:wsSens?'ws':'',text:wsSens?q.opts[oi].replace(/ /g,'\u00b7'):q.opts[oi]}));add(opts,[b])});
   add(box,[h('div',{class:'row between'},h('span',{class:'eyebrow',text:'Question '+(st.i+1)+' / '+qs.length}),h('span',{class:'est',text:st.score+' correct'})),h('div',{class:'bar',style:{margin:'8px 0 14px'}},h('i',{style:{width:(st.i/qs.length*100)+'%'}})),
-   h('p',{style:{fontWeight:650,fontSize:'1.02rem'},text:q.q}),(q.show||q.code)?h('pre',{class:'code',text:q.show||q.code}):null,opts,why,h('div',{class:'row',style:{marginTop:'12px',justifyContent:'flex-end'}},nextB)])};
+   h('p',{style:{fontWeight:650,fontSize:'1.02rem'},text:q.q}),(q.show||q.code)?h('pre',{class:'code',text:q.show||q.code}):null,wsSens?h('div',{class:'small muted',style:{margin:'2px 0 10px'},text:'In these options a dot (\u00b7) marks one space.'}):null,opts,why,h('div',{class:'row',style:{marginTop:'12px',justifyContent:'flex-end'}},nextB)])};
  const finish=()=>{const p=S.quiz[s.id]||{best:0,att:0};S.quiz[s.id]={best:Math.max(p.best||0,st.score),last:st.score,total:qs.length,att:(p.att||0)+1,t:now()};save();checkLevelUp();autoComplete(s.id);
   const pct=st.score/qs.length;add(box,[h('div',{class:'donecard'},h('div',{class:'big'},ic(pct>=.8?'trophy':'target','lg')),h('h2',{text:st.score+' / '+qs.length}),h('p',{class:'muted',text:pct>=.8?'Excellent.':pct>=.5?'Good; review the explanations for the ones you missed.':'Revise this topic, then retake.'}),h('button',{class:'btn',onclick:start},ic('refresh','sm'),'Retake'))])};
  intro();return box}
