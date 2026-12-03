@@ -416,7 +416,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.11.28-3';
+const APP_VER='2026.12.03-1';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -796,7 +796,7 @@ function streakEvents(){const s=streakInfo(),t=todayISO(),from=addDays(t,-10),ev
  return ev.filter(e=>!(S.kit.checks['sev:'+e.k]&&S.kit.checks['sev:'+e.k].v)).sort((p,q)=>p.date<q.date?-1:1)}
 function markStreakEvent(e){S.kit.checks['sev:'+e.k]={v:true,t:now()};save()}
 function xpInfo(){let xp=0;const src={tasks:0,practice:0,quiz:0,extras:0};
- for(const id in S.tasks){const o=S.tasks[id];if(!o.done)continue;const x=IX.task[id];if(!x)continue;let v=x.t.must?x.t.min:Math.round(x.t.min*1.2);if(x.t.proof&&o.proof)v+=20;if(x.t.kind==='log')v+=10;src.tasks+=v}
+ for(const id in S.tasks){const o=S.tasks[id];if(!o.done)continue;const x=IX.task[id];if(!x)continue;let v=x.t.must?x.t.min:Math.round(x.t.min*1.2);if((x.t.proof&&o.proof)||(x.t.answer&&(o.note||'').trim()))v+=20;if(x.t.kind==='log')v+=10;src.tasks+=v}
  for(const id in S.prac){const p=S.prac[id];if(p.ok){let v=10;if(!p.peeked&&(p.tries||1)<=1)v+=5;src.practice+=v}}
  for(const id in S.quiz){const q=S.quiz[id];src.quiz+=2*(q.best||0)}
  for(const id in S.kit.apps){const a=S.kit.apps[id];if(!a.del&&a.status!=='target')src.extras+=15}
@@ -996,7 +996,7 @@ function updateSyncUI(){const el=$('#syncline');const s=Drive.status();if(el){el
 
 /* ---------- router ---------- */
 let curView='';
-function rerender(){route(true)}
+function rerender(){const a=document.activeElement,pos=a&&a.id==='tanswer'?a.selectionStart:null;route(true);if(pos!=null){const n=$('#tanswer');if(n){n.focus();n.setSelectionRange(pos,pos)}}}
 function route(keep){if(!C)return;if(!unlocked){lockView();return}computeSchedule();
  if(!$('#view'))shell();const hs=(location.hash||'#/today').slice(2).split('?')[0].split('/');const k=hs[0]||'today';
  const v=$('#view');const y=keep?scrollY:0;v.innerHTML='';
@@ -1108,8 +1108,11 @@ function dayOffDialog(dt,sl){const t=todayISO();const isT=dt===t,isPastD=dt<t;co
 function taskMeta(t){const m=[chip(t.comp)];const pr=taskProgress(t);
  if(pr){m.push(h('span',{class:'chip plain'},ic('target','sm'),pr.n?pr.ok+'/'+pr.n+' solved':'',pr.quiz?(pr.n?' · ':'')+(pr.qd?'quiz done':'quiz'):''))}
  if(t.proof)m.push(h('span',{class:'chip '+(S.tasks[t.id]&&S.tasks[t.id].proof?'ok':'plain')},ic('link','sm'),'proof'));
+ if(t.answer)m.push(h('span',{class:'chip '+(hasAnswer(t)?'ok':'plain')},ic('bulb','sm'),'answer'));
  return m}
+function hasAnswer(t){return !!((S.tasks[t.id]||{}).note||'').trim()}
 function toggleTask(t,d){if(tDone(t)){ui.justDone=null;setTaskDone(t,false);Sfx.play('untick');rerender();return}
+ if(t.answer&&!hasAnswer(t)){ui.sel[d.id]=t.id;ui.focusAnswer=true;rerender();toast('Write your answer in the answer box first');return}
  if(t.proof&&!(S.tasks[t.id]&&S.tasks[t.id].proof)){ui.sel[d.id]=t.id;ui.focusProof=true;rerender();toast('Add the proof link first (GitHub/LinkedIn URL)');return}
  const pr=taskProgress(t);if(pr&&!pr.complete){confirmBox('Practice is not finished',`${pr.res}/${pr.n} items resolved${pr.quiz&&!pr.qd?', quiz pending':''}. Mark done anyway? (Practice stats stay accurate.)`,'Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}
  if(t.kind==='log'){if(!logDone(d.date||todayISO())){ui.sel[d.id]=t.id;rerender();setTimeout(()=>{const ta=$('#daylog');ta&&ta.focus()},50);toast('Write 2-3 lines in the daily log; the task ticks itself');return}}
@@ -1144,8 +1147,13 @@ function taskDetail(t,d){if(!t)return h('p',{class:'muted',text:'Choose a task.'
   const sv=()=>{const v=inp.value.trim();if(v&&!/^https?:\/\/\S+\.\S+/.test(v)){er.textContent='Enter a valid link (https://...)';return}er.textContent='';const n=Object.assign({},S.tasks[t.id]||{},{proof:v,t:now()});S.tasks[t.id]=n;save();toast(v?'Proof saved':'Proof removed');rerender()};
   add(box,[h('div',{class:'field',style:{margin:'12px 0'}},h('label',{for:'proof',text:'Proof link (required)'}),h('div',{class:'row'},inp,h('button',{class:'btn',onclick:sv},'Save')),er,h('div',{class:'help',text:'Shows on the Career kit proof wall: work worth showing recruiters.'}))]);
   if(ui.focusProof){ui.focusProof=false;setTimeout(()=>inp.focus(),60)}}
- const note=h('textarea',{class:'input',id:'tnote',rows:'3',placeholder:'Notes (optional)',onchange:e=>{const n=Object.assign({},S.tasks[t.id]||{},{note:e.target.value,t:now()});S.tasks[t.id]=n;save();toast('Note saved')}});note.value=o.note||'';
- add(box,[h('div',{class:'field',style:{margin:'12px 0'}},h('label',{for:'tnote',text:'Notes'}),note)]);
+ if(t.answer){const ta=h('textarea',{class:'input',id:'tanswer',rows:'7',placeholder:t.answer.placeholder});ta.value=o.note||'';const st=h('span',{class:'tiny muted',text:o.note?'Saved':''});
+  const keep=()=>{S.tasks[t.id]=Object.assign({},S.tasks[t.id]||{},{note:ta.value,t:now()})};
+  ta.addEventListener('input',()=>{keep();st.textContent='';clearTimeout(ui.answerT);ui.answerT=setTimeout(()=>{save();st.textContent='Saved '+fmtTime(now())},600)});
+  add(box,[h('div',{class:'field',style:{margin:'12px 0'}},h('label',{for:'tanswer',text:t.answer.label}),ta,st)]);
+  if(ui.focusAnswer){ui.focusAnswer=false;setTimeout(()=>ta.focus(),60)}}
+ else{const note=h('textarea',{class:'input',id:'tnote',rows:'3',placeholder:'Notes (optional)',onchange:e=>{const n=Object.assign({},S.tasks[t.id]||{},{note:e.target.value,t:now()});S.tasks[t.id]=n;save();toast('Note saved')}});note.value=o.note||'';
+   add(box,[h('div',{class:'field',style:{margin:'12px 0'}},h('label',{for:'tnote',text:'Notes'}),note)]);}
  add(box,[h('button',{class:'btn ghost sm',style:{marginBottom:'8px'},onclick:()=>feedbackForm('Day '+d.n+' · '+t.t.slice(0,80))},ic('bulb','sm'),'Problem or feedback on this task?')]);
  add(box,[h('div',{class:'row wrap'},h('button',{class:'btn '+(done?'':'primary'),onclick:()=>toggleTask(t,d)},ic(done?'x':'check','sm'),done?'Undo done':'Mark done'),
   done&&o.done?h('span',{class:'tiny muted',text:'Done '+fmtD(o.date||iso(new Date(o.done)))+(o.auto?' (auto)':o.manual?' (manual)':'')}):null)]);
@@ -1193,7 +1201,7 @@ function dayTile(sl){const t=todayISO();const isCur=sl.kind==='today';const g=sl
 function postWindow(t,d){const posts=IX.study.flatMap(x=>x.tasks.filter(y=>y.kind==='post').map(y=>({t:y,d:x})));const i=posts.findIndex(p=>p.t.id===t.id);
  const prev=i>0?posts[i-1].d:null;return IX.study.filter(x=>(!prev||x.n>prev.n||(x.n===prev.n&&false))&&x.n<=d.n&&(!prev||x.n>prev.n))}
 function postMaterial(t,d){const win=postWindow(t,d);const lines=[];const learned=[],built=[],proofs=[],logs=[];let solved=0,tried=0;const quizzes=[];
- win.forEach(x=>{x.tasks.forEach(y=>{if(!tDone(y)||y.id===t.id)return;const o=S.tasks[y.id];if(y.kind==='learn')learned.push(y.t);if(y.kind==='build'||y.kind==='github')built.push(y.t);if(o.proof)proofs.push(y.t+': '+o.proof);
+ win.forEach(x=>{x.tasks.forEach(y=>{if(!tDone(y)||y.id===t.id)return;const o=S.tasks[y.id];if(y.kind==='learn')learned.push(y.t);if(y.kind==='build'||y.kind==='github')built.push(y.t);if(y.proof&&o.proof)proofs.push(y.t+': '+o.proof);
    if(y.set){const pr=taskProgress(y);solved+=pr.ok;tried+=pr.n;const q=S.quiz[y.set];if(pr.quiz&&q)quizzes.push(IX.set[y.set].title+': '+q.best+'/'+q.total)}});
   });[...new Set(win.map(x=>x.date))].sort().forEach(dt=>{const l=logOf(dt);if(l&&l.text.trim())logs.push(fmtD(dt)+': '+l.text.trim())});
  const range=win.length?('Day '+dayNo(win[0])+' to Day '+dayNo(win[win.length-1])+' ('+fmtD(win[0].date)+' to '+fmtD(win[win.length-1].date)+')'):'';
@@ -1406,7 +1414,7 @@ function viewKit(tab){tab=tab||ui.kitTab||'linkedin';ui.kitTab=tab;const k=C.kit
  else if(tab==='resume')add(wrap,[h('div',{class:'card'},h('div',{class:'row between'},h('h3',{style:{margin:0},text:'Resume checklist'}),h('span',{class:'est',text:cnt('rs',k.resume.length)+'/'+k.resume.length})),checklist('rs',k.resume),h('p',{class:'tiny muted',style:{marginTop:'10px'},text:k.source||''}))]);
  else if(tab==='templates')add(wrap,[h('div',{class:'grid g2'},k.templates.map(tp=>h('div',{class:'card'},h('h3',{text:tp.title}),h('div',{class:'tpl',text:tp.body}),h('button',{class:'btn sm',onclick:()=>copyText(tp.body)},ic('copy','sm'),'Copy'))))]);
  else if(tab==='tracker')add(wrap,[trackerView()]);
- else{const items=[];for(const id in S.tasks){const o=S.tasks[id],x=IX.task[id];if(o.proof&&x)items.push({o,x})}for(const id in S.kit.proj){const p=S.kit.proj[id];if(p.url&&IX.project[id])items.push({proj:IX.project[id],url:p.url})}
+ else{const items=[];for(const id in S.tasks){const o=S.tasks[id],x=IX.task[id];if(o.proof&&x&&x.t.proof)items.push({o,x})}for(const id in S.kit.proj){const p=S.kit.proj[id];if(p.url&&IX.project[id])items.push({proj:IX.project[id],url:p.url})}
   add(wrap,[items.length?h('div',{class:'reslist'},items.map(it=>it.proj?h('a',{class:'res',href:it.url,target:'_blank',rel:'noopener'},chip('projects'),h('div',{style:{flex:1,minWidth:0}},h('div',{text:it.proj.title}),h('div',{class:'sub',text:it.url})),ic('ext','sm')):
    h('a',{class:'res',href:it.o.proof,target:'_blank',rel:'noopener'},chip(it.x.t.comp),h('div',{style:{flex:1,minWidth:0}},h('div',{text:it.x.t.t}),h('div',{class:'sub',text:'Day '+it.x.d.n+' · '+it.o.proof})),ic('ext','sm')))):h('div',{class:'card empty'},'No proof links yet. Links you add to GitHub/LinkedIn tasks show up here.')])}
  return wrap}
