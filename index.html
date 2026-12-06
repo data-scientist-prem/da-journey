@@ -416,9 +416,9 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.12.06-3';
+const APP_VER='2026.12.06-4';
 const CFG={
- CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
+ CLIENT_ID:'__CLIENT_ID__', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
  SCOPE:'openid email https://www.googleapis.com/auth/drive.file',
  FOLDER:'DA Journey Data', FILE:'da-journey-progress.json',
@@ -637,13 +637,34 @@ const habitDone=(t,dt)=>t.kind==='log'?logDone(dt):cmtDone(dt);
 const BACKFILL_DAYS=2,backfillOpen=dt=>dt>=addDays(todayISO(),-BACKFILL_DAYS);
 // done state of a task as shown on the day page of date dt
 const doneIn=(t,dt)=>isDaily(t)?habitDone(t,dt):tDone(t);
-// comment ticks made before 4 Dec 2026 were stored on the task: copy them to their date once
+/* The Habit module (6 Dec 2026, after the architecture review). One place owns the daily habits:
+   - state: S.logs[date] (the daily log, done at 20+ characters) and S.cmt[date] (the LinkedIn comment). Nothing is ever written onto the tasks;
+     the old mirror (S.tasks[id] with auto:true for the log/comment task of a day) is gone, so there is nothing to keep in sync;
+   - Habit target date: a habit tick on a page belongs to the date of that page, never to a later date; the page date is passed explicitly
+     (habitTarget(pageDate)), there is no global "date being viewed";
+   - credits: what a finished habit is worth for XP, the 90 min streak rule and "Done on a rest day", derived from the state on every call,
+     one credit per habit and date (habitCredits).
+   Decisions (Prem, 6 Dec 2026): habits never block a day (dayStat follows realDone); their minutes and XP still count; a log counts at
+   20 characters; a missed habit can be recorded for 2 days (BACKFILL_DAYS). */
+const habitTarget=view=>{const t=todayISO();return !view||view>t?t:view};
+// habit ticks made before 4 Dec 2026 were stored on the task: copy comment ticks to their date once, then drop every stored habit task entry
 function migrateHabits(){if(!C||!C.days)return false;let ch=false;S.cmt=S.cmt||{};
- C.days.forEach(d=>(d.tasks||[]).forEach(t=>{if(t.daily!=='comment')return;const o=S.tasks[t.id];if(!o||!o.done||o.auto)return;const dt=o.date||dayOf(o.done);if(!S.cmt[dt]){S.cmt[dt]={done:true,t:o.t||o.done};ch=true}}));
+ C.days.forEach(d=>(d.tasks||[]).forEach(t=>{if(!isDaily(t))return;const o=S.tasks[t.id];if(!o)return;
+  if(t.daily==='comment'&&o.done&&!o.auto){const dt=o.date||dayOf(o.done);if(!S.cmt[dt])S.cmt[dt]={done:true,t:o.t||o.done}}
+  delete S.tasks[t.id];ch=true}));
  return ch}
 function setHabit(t,dt,v){const x0=xpInfo().xp;S.cmt=S.cmt||{};S.cmt[dt]={done:!!v,t:now()};
- if(!v)for(const id in S.tasks){const o=S.tasks[id],x=IX.task[id];if(x&&x.t.daily===t.daily&&o.done&&o.date===dt){o.done=0;delete o.date;o.t=now()}}
- syncDaily();save();computeSchedule();if(v){Sfx.play('tick');floatXP(xpInfo().xp-x0)}checkLevelUp()}
+ save();computeSchedule();if(v){Sfx.play('tick');floatXP(xpInfo().xp-x0)}checkLevelUp()}
+// A finished habit is worth the minutes (and XP) of its task. One credit per habit and date: the habit task of that date's day, else of the
+// first day finished early on that date (rest days). A date never counts twice, however many days were finished on it (Prem, 6 Dec 2026).
+function habitCredits(){if(!SCHED.slots.length)computeSchedule();const out=[],seen=new Set();
+ for(const kind of['log','comment']){const is=t=>kind==='log'?t.kind==='log':t.daily==='comment';const done=dt=>kind==='log'?logDone(dt):cmtDone(dt);
+  for(const sl of SCHED.slots){if(sl.kind==='future'||!done(sl.date)||seen.has(kind+sl.date))continue;
+   let task=sl.g&&sl.g.tasks.find(is);
+   if(!task)for(const g of IX.study){if(g===sl.g||!realDone(g)||lastDoneDate(g)!==sl.date)continue;task=g.tasks.find(is);if(task)break}
+   if(task){seen.add(kind+sl.date);out.push({kind,date:sl.date,t:task})}}}
+ return out}
+const habitXP=t=>(t.must?t.min:Math.round(t.min*1.2))+(t.kind==='log'?10:0);
 
 /* ---------- plan logic ---------- */
 const tDone=t=>!!(S.tasks[t.id]&&S.tasks[t.id].done);
@@ -651,7 +672,7 @@ function setTaskDone(t,v,extra){if(t.daily){setHabit(t,todayISO(),v);return}cons
 function setTaskDone0(t,v,extra){const x0=xpInfo().xp;const sc0=computeSchedule();const T0=sc0.todaySlot;const dd=IX.task[t.id]&&IX.task[t.id].d;
  const gs0=dd?SCHED.groupSlot[dd.id]:null,wasDone=dd?realDone(dd):false,dayDone0=todayComplete();
  const ahead=!!(v&&dd&&!isCal(t)&&gs0&&gs0.kind==='future');const sk0=v?streakInfo().todayCounts:true;
- const o=Object.assign({},S.tasks[t.id]||{},extra||{});o.done=v?(o.done||now()):0;o.t=now();if(v&&!o.date)o.date=todayISO();if(!v)delete o.date;S.tasks[t.id]=o;syncDaily();save();
+ const o=Object.assign({},S.tasks[t.id]||{},extra||{});o.done=v?(o.done||now()):0;o.t=now();if(v&&!o.date)o.date=todayISO();if(!v)delete o.date;S.tasks[t.id]=o;save();
  computeSchedule();const T1=SCHED.todaySlot;
  if(v)Sfx.play('tick');
  if(!v){checkLevelUp();return}
@@ -666,21 +687,9 @@ function setTaskDone0(t,v,extra){const x0=xpInfo().xp;const sc0=computeSchedule(
  if(reallyAhead){setTimeout(()=>{Sfx.play('move');toast('Done ahead: moved to Day '+(T1?T1.n:'')+' (today), under "Done ahead".')},250);checkLevelUp();return}
  if(!dayDone0&&todayComplete()&&T1){const st=streakInfo();setTimeout(()=>celebrate('day','Day '+T1.n+' complete!','Streak: '+plural(st.cur,'day')+' · Level '+xpInfo().L),350);lastLevel=xpInfo().L;return}
  checkLevelUp()}
-// A daily habit done on a date ticks that habit's task in the date's main day and in every day finished early on that date.
-// An automatic tick made today is removed again if that day is reopened or the habit is undone.
-const HABITS=[{is:t=>t.kind==='log',done:dt=>logDone(dt)},{is:t=>t.daily==='comment',done:dt=>cmtDone(dt)}];
-function syncDaily(){computeSchedule();const t=todayISO();
- for(const hb of HABITS){const want={};
-  for(const sl of SCHED.slots){if(sl.kind==='future'||!hb.done(sl.date))continue;
-   if(sl.g){const lt=sl.g.tasks.find(hb.is);if(lt)want[lt.id]=sl.date}
-   for(const g of IX.study){if(g===sl.g||!realDone(g)||lastDoneDate(g)!==sl.date)continue;const l2=g.tasks.find(hb.is);if(l2&&!(l2.id in want))want[l2.id]=sl.date}}
-  for(const g of IX.study){const lt=g.tasks.find(hb.is);if(!lt)continue;const o=S.tasks[lt.id];
-   if(want[lt.id]&&!(o&&o.done))S.tasks[lt.id]=Object.assign({},o||{},{done:now(),date:want[lt.id],auto:true,t:now()});
-   else if(!want[lt.id]&&o&&o.done&&o.auto&&o.date===t){o.done=0;delete o.date;o.t=now()}}}}
 const mustOf=d=>d.tasks.filter(t=>t.must),stretchOf=d=>d.tasks.filter(t=>!t.must),realMust=d=>d.tasks.filter(t=>t.must&&!isDaily(t)&&!isCal(t));
 const realDone=d=>realMust(d).every(tDone);
-const dailyDone=(t,d)=>tDone(t)||(isDaily(t)&&!!(d&&d.date)&&habitDone(t,d.date));
-function dayStat(d){if(d.type!=='study')return{st:d.type,done:0,total:0,pct:0};const m=mustOf(d).filter(t=>!isCal(t)||tDone(t));const dn=m.filter(t=>dailyDone(t,d));
+function dayStat(d){if(d.type!=='study')return{st:d.type,done:0,total:0,pct:0};const m=realMust(d).concat(mustOf(d).filter(t=>isCal(t)&&tDone(t)));const dn=m.filter(tDone);
  const dm=dn.reduce((a,t)=>a+t.min,0),tm=m.reduce((a,t)=>a+t.min,0);
  return{st:dn.length===m.length?'done':dn.length||d.tasks.some(tDone)?'part':'none',done:dm,total:tm,pct:tm?dm/tm:0,left:tm-dm,cnt:dn.length,n:m.length}}
 function currentDay(){for(const d of IX.study)if(!realDone(d))return d;return null}
@@ -796,8 +805,9 @@ function taskProgress(t){if(!t.set)return null;const {probs,items,quiz,s}=taskIt
 function autoComplete(setId){let any=false;(IX.bySet[setId]||[]).forEach(t=>{const pr=taskProgress(t);if(pr&&pr.complete&&!tDone(t)){setTaskDone(t,true,{auto:true});any=true;toast('Task complete: '+t.t.slice(0,60))}});return any}
 
 /* ---------- activity + game ---------- */
-function activity(){const a={};for(const id in S.tasks){const o=S.tasks[id];if(!o.done)continue;const x=IX.task[id];if(!x)continue;const dt=o.date||dayOf(o.done);
+function activity(){const a={};for(const id in S.tasks){const o=S.tasks[id];if(!o.done)continue;const x=IX.task[id];if(!x||isDaily(x.t))continue;const dt=o.date||dayOf(o.done);
  const r=a[dt]||(a[dt]={min:0,tasks:0,daysDone:0});r.min+=x.t.min;r.tasks++}
+ for(const c of habitCredits()){const r=a[c.date]||(a[c.date]={min:0,tasks:0,daysDone:0});r.min+=c.t.min;r.tasks++}
  IX.study.forEach(d=>{const st=dayStat(d);if(st.st==='done'){let dt='';const rm=realMust(d);(rm.length?rm:mustOf(d)).forEach(t=>{const x=doneDate(t);if(x&&x>dt)dt=x});if(!dt)return;(a[dt]||(a[dt]={min:0,tasks:0,daysDone:0})).daysDone++}});return a}
 const restDates=()=>({has:dt=>isOffDate(dt)});
 /* Streak rules (Prem, 26-27 Nov 2026):
@@ -845,7 +855,8 @@ function streakEvents(){const s=streakInfo(),t=todayISO(),from=addDays(t,-10),ev
  return ev.filter(e=>!(S.kit.checks['sev:'+e.k]&&S.kit.checks['sev:'+e.k].v)).sort((p,q)=>p.date<q.date?-1:1)}
 function markStreakEvent(e){S.kit.checks['sev:'+e.k]={v:true,t:now()};save()}
 function xpInfo(){let xp=0;const src={tasks:0,practice:0,quiz:0,extras:0};
- for(const id in S.tasks){const o=S.tasks[id];if(!o.done)continue;const x=IX.task[id];if(!x)continue;let v=x.t.must?x.t.min:Math.round(x.t.min*1.2);if((x.t.proof&&o.proof)||(x.t.answer&&(o.note||'').trim()))v+=20;if(x.t.kind==='log')v+=10;src.tasks+=v}
+ for(const id in S.tasks){const o=S.tasks[id];if(!o.done)continue;const x=IX.task[id];if(!x||isDaily(x.t))continue;let v=x.t.must?x.t.min:Math.round(x.t.min*1.2);if((x.t.proof&&o.proof)||(x.t.answer&&(o.note||'').trim()))v+=20;src.tasks+=v}
+ for(const c of habitCredits())src.tasks+=habitXP(c.t);
  for(const id in S.prac){const p=S.prac[id];if(p.ok){let v=10;if(!p.peeked&&(p.tries||1)<=1)v+=5;src.practice+=v}}
  for(const id in S.quiz){const q=S.quiz[id];src.quiz+=2*(q.best||0)}
  for(const id in S.kit.apps){const a=S.kit.apps[id];if(!a.del&&a.status!=='target')src.extras+=15}
@@ -1058,7 +1069,7 @@ function route(keep){if(!C)return;if(!unlocked){lockView();return}computeSchedul
 window.addEventListener('hashchange',()=>route(false));
 // the app stays open for hours: when the day changes (04:00) redraw it, but never while something is being typed
 let shownDay=todayISO();
-function dayRollover(){const t=todayISO();if(t===shownDay)return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;if($('.modal-bg'))return;shownDay=t;ui.viewDate=null;rerender()}
+function dayRollover(){const t=todayISO();if(t===shownDay)return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;if($('.modal-bg'))return;shownDay=t;rerender()}
 setInterval(dayRollover,60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dayRollover()});
 
 /* ---------- lock ---------- */
@@ -1095,7 +1106,7 @@ function viewDay(sl){const t=todayISO();
   h('span',{class:'row wrap',style:{gap:'6px',marginTop:'6px'}},ms.filter(x=>x>=addDays(t,-2)).map(x=>h('button',{class:'btn sm ghost offbtn',onclick:()=>dayOffDialog(x,null)},ic('coffee','sm'),'Mark '+fmtD(x)+' as day off')),h('button',{class:'linkbtn',onclick:()=>{ui.missedHide=true;rerender()}},'OK')))])}
  if(isFut&&!SCHED.todaySlot)add(wrap,[h('div',{class:'note',style:{marginBottom:'14px'}},'Today is a rest day. A task you tick here counts as bonus work: it is done, and this day gets lighter. Finish all of this day\'s must tasks and the plan moves up by one day.')]);
  else if(isFut)add(wrap,[h('div',{class:'note',style:{marginBottom:'14px'}},'Scheduled for '+fmtD(sl.date)+'. A task you tick here is done today: it leaves this day and shows on Day '+(SCHED.todaySlot?SCHED.todaySlot.n:'')+' (today) under "Done ahead". Finish all of this day\'s must tasks today and the whole day moves into today, so every later day moves up one number. ',SCHED.todaySlot?h('a',{href:'#/today'},'Go to Today'):null)]);
- const mustL=st.carry.concat(st.main).filter(x=>x.must&&!isDaily(x));const dn=mustL.filter(tDone);ui.viewDate=sl.date;
+ const mustL=st.carry.concat(st.main).filter(x=>x.must&&!isDaily(x));const dn=mustL.filter(tDone);const hdt=habitTarget(sl.date);
  const tm=mustL.reduce((a,x)=>a+x.min,0),dm=dn.reduce((a,x)=>a+x.min,0);const pct=isPast?1:(tm?dm/tm:0);const complete=isToday&&todayComplete();
  const st2=streakInfo(),x=xpInfo();
  const head=isPast?plural(st.carry.concat(st.main,st.ahead).filter(z=>tDone(z)&&!isDaily(z)).length,'task')+' done on this day':isFut?plural(mustL.length,'must task')+' scheduled':complete?'Day complete':dn.length+' of '+mustL.length+' must tasks done';
@@ -1111,12 +1122,12 @@ function viewDay(sl){const t=todayISO();
   nf?h('a',{class:'btn primary',href:'#/day/'+nf.n},'Continue with Day '+nf.n,ic('right','sm')):null,
   nf?h('p',{class:'tiny muted',style:{marginTop:'8px'},text:'Tasks you tick on Day '+nf.n+' are done today and move here under "Done ahead". Finish all of Day '+nf.n+' today and it moves into today.'}):null)]);
  const all=st.carry.concat(st.main,st.ahead);
- const sel=ui.sel[K]&&IX.task[ui.sel[K]]?IX.task[ui.sel[K]].t:(all.find(z=>z.must&&!doneIn(z,sl.date))||all[0]);
+ const sel=ui.sel[K]&&IX.task[ui.sel[K]]?IX.task[ui.sel[K]].t:(all.find(z=>z.must&&!doneIn(z,hdt))||all[0]);
  const panel=h('div',{class:'card detail sticky',id:'detail'});const dayOfT=z=>(IX.task[z.id]&&IX.task[z.id].d)||g;
- const select=z=>{ui.sel[K]=z.id;document.querySelectorAll('.task').forEach(r=>r.setAttribute('aria-selected',r.dataset.id===z.id));panel.innerHTML='';add(panel,[taskDetail(z,dayOfT(z))]);
+ const select=z=>{ui.sel[K]=z.id;document.querySelectorAll('.task').forEach(r=>r.setAttribute('aria-selected',r.dataset.id===z.id));panel.innerHTML='';add(panel,[taskDetail(z,dayOfT(z),sl.date)]);
   if(matchMedia('(max-width:1180px)').matches)panel.scrollIntoView({behavior:'smooth',block:'start'})};
- const sec=(title,arr,opt)=>{opt=opt||{};if(!arr.length)return null;const box=h('div',{class:'tasks'},arr.map(z=>taskRow(z,dayOfT(z),z===sel,select,opt.from?fromLabel(z):false)));
-  const mins=arr.reduce((a,z)=>a+z.min,0);const hd=h('div',{class:'secthead'},h('h3',{},opt.icon?ic(opt.icon,'sm'):null,title),h('span',{class:'est',text:arr.filter(z=>doneIn(z,sl.date)).length+'/'+arr.length+' · '+fmtMin(mins)}));
+ const sec=(title,arr,opt)=>{opt=opt||{};if(!arr.length)return null;const box=h('div',{class:'tasks'},arr.map(z=>taskRow(z,dayOfT(z),z===sel,select,opt.from?fromLabel(z):false,sl.date)));
+  const mins=arr.reduce((a,z)=>a+z.min,0);const hd=h('div',{class:'secthead'},h('h3',{},opt.icon?ic(opt.icon,'sm'):null,title),h('span',{class:'est',text:arr.filter(z=>doneIn(z,hdt)).length+'/'+arr.length+' · '+fmtMin(mins)}));
   if(opt.collapsed)return h('details',{class:'secfold'+(opt.cls?' '+opt.cls:'')},h('summary',{},hd),opt.note?h('p',{class:'tiny muted',style:{margin:'0 0 8px'},text:opt.note}):null,box);
   return h('section',{class:opt.cls||''},hd,opt.note?h('p',{class:'tiny muted',style:{margin:'-4px 0 8px'},text:opt.note}):null,box)};
  const cm=st.carry.filter(z=>z.must),cs=st.carry.filter(z=>!z.must);
@@ -1127,12 +1138,12 @@ function viewDay(sl){const t=todayISO();
  add(list,[sec('Done ahead',st.ahead,{icon:'zap',cls:'ahead slidein',from:true,note:isFut?'':'Ticked from later days. They are done, so those days got lighter (a fully finished day moved here and the days after it moved up).'})]);
  if(isFut&&st.earlierDone)add(list,[h('p',{class:'tiny muted',text:plural(st.earlierDone,'task')+' of this day were already done ahead; they show on the day they were done.'})]);
  // the Daily log belongs to a calendar date and opens on that date: on a later day's page (work ahead, or a rest day) the box is TODAY's log, never a disabled box for the later date (Prem, 6 Dec 2026)
- add(list,[isFut?logCard(t,SCHED.todaySlot&&SCHED.todaySlot.g?[SCHED.todaySlot.g]:[]):logCard(sl.date,g?[g]:[])]);
- add(panel,[sel?taskDetail(sel,dayOfT(sel)):h('p',{class:'muted',text:'Nothing on this day yet.'})]);
+ add(list,[logCard(isFut?t:sl.date)]);
+ add(panel,[sel?taskDetail(sel,dayOfT(sel),sl.date):h('p',{class:'muted',text:'Nothing on this day yet.'})]);
  add(wrap,[h('div',{class:'split'},list,panel)]);return wrap}
-function doneOn(dt){const out=[];IX.study.forEach(d=>d.tasks.forEach(t=>{if(doneDate(t)===dt)out.push({t,d})}));return out}
+function doneOn(dt){const out=[];IX.study.forEach(d=>d.tasks.forEach(t=>{if(!isDaily(t)&&doneDate(t)===dt)out.push({t,d})}));habitCredits().filter(c=>c.date===dt).forEach(c=>out.push({t:c.t,d:IX.task[c.t.id].d}));return out}
 function restDayView(d){return offDayView(d.date)}
-function offDayView(dt){ui.viewDate=dt;const inf=offInfo(dt)||{kind:'rest',title:'No study scheduled',note:''};const nf=nextFutureSlot();const nx=nf?Object.assign({},nf.g,{n:nf.n,date:nf.date,id:nf.n}):null;const t=todayISO();
+function offDayView(dt){const inf=offInfo(dt)||{kind:'rest',title:'No study scheduled',note:''};const nf=nextFutureSlot();const nx=nf?Object.assign({},nf.g,{n:nf.n,date:nf.date,id:nf.n}):null;const t=todayISO();
  return h('div',{class:'wrap'},h('div',{class:'pagehead'},h('div',{},h('div',{class:'eyebrow',text:(dt===t?'Today · ':'')+fmtD(dt)}),h('h1',{text:inf.title}),h('p',{text:inf.note}))),
   h('div',{class:'card donecard offcard popin'},h('div',{class:'big officon'},ic('coffee','lg'),h('span',{class:'steam'},h('i'),h('i'),h('i'))),
    h('h2',{text:inf.kind==='user'?'Enjoy the break':inf.kind==='fixed'?'No DA tasks today':'Rest day'}),
@@ -1144,8 +1155,8 @@ function offDayView(dt){ui.viewDate=dt;const inf=offInfo(dt)||{kind:'rest',title
     nx&&dt===t?h('a',{class:'btn primary',href:'#/day/'+nx.id},'Work anyway: Day '+nx.n,ic('right','sm')):null,
     h('a',{class:'btn ghost',href:'#/plan'},'View plan'))),
   (dt===t&&(()=>{const hg=(nf&&nf.g)||IX.study[IX.study.length-1],cm=hg&&hg.tasks.find(x=>x.daily==='comment');if(!cm)return null;
-   return h('section',{class:'card',style:{marginTop:'16px'}},h('div',{class:'row between'},h('h3',{style:{margin:0},text:'Every day'}),h('span',{class:'tiny muted',text:'Optional on a rest day'})),h('div',{class:'tasks',style:{marginTop:'8px'}},taskRow(cm,hg,false,()=>{},false)))})()),
-  (dt===t&&(doneOn(dt).length||(logOf(dt)&&logOf(dt).text)))?h('div',{style:{marginTop:'16px'}},logCard(dt,[])):null)}
+   return h('section',{class:'card',style:{marginTop:'16px'}},h('div',{class:'row between'},h('h3',{style:{margin:0},text:'Every day'}),h('span',{class:'tiny muted',text:'Optional on a rest day'})),h('div',{class:'tasks',style:{marginTop:'8px'}},taskRow(cm,hg,false,()=>{},false,dt)))})()),
+  (dt===t&&(doneOn(dt).length||(logOf(dt)&&logOf(dt).text)))?h('div',{style:{marginTop:'16px'}},logCard(dt)):null)}
 function offStreakText(dt,inf){if(inf.kind!=='user')return'Rest day: no effect on your streak.';const si=streakInfo();
  if(si.covered.some(x=>x.date===dt))return'A spare day covered today; your '+plural(si.cur,'day')+' streak is safe.';
  if(si.usedFreeze.includes(dt))return'A streak freeze covered today; your '+plural(si.cur,'day')+' streak is safe ('+si.freezes+' of 3 freezes left).';
@@ -1171,32 +1182,34 @@ function hasAnswer(t){return !!((S.tasks[t.id]||{}).note||'').trim()}
 function dailyLeftText(main,dt){const miss=main.filter(x=>isDaily(x)&&!habitDone(x,dt));if(!miss.length)return'';
  if(dt===todayISO())return' Still to do today: '+miss.map(x=>x.kind==='log'?'write the daily log':'post your LinkedIn comment').join(' and ')+'.';
  return' Not ticked yet: '+miss.map(x=>x.kind==='log'?'daily log':'LinkedIn comment').join(' and ')+'. You can record this until the end of '+fmtD(addDays(dt,BACKFILL_DAYS))+'.'}
-// a daily habit (the log row, the LinkedIn comment) belongs to a date that has started. On a later Day page (work ahead, Sunday "Work anyway") it is TODAY's habit, never "opens on that day" (Prem, 6 Dec 2026, log box and comment)
-const habitDt=d=>{const v=ui.viewDate||(d&&d.date)||todayISO();return v>todayISO()?todayISO():v};
-function toggleTask(t,d){
- // the daily log row belongs to the date of the open page: it is ticked by writing that date's log, never re-dated to today
- if(t.kind==='log'){const dt=habitDt(d);
-  if(!logDone(dt)){rerender();setTimeout(()=>{const ta=$('#daylog');ta&&ta.focus()},50);toast('Write 2-3 lines in the daily log; the task ticks itself');return}
-  if(dt!==todayISO()){toast('The log for '+fmtD(dt)+' is saved. Edit the log box to change it.');return}}
- if(t.daily){const dt=habitDt(d);const was=cmtDone(dt);ui.justDone=was?null:t.id;setHabit(t,dt,!was);if(was)Sfx.play('untick');rerender();return}
+// A habit row (daily log, LinkedIn comment) acts on the date of the page it is on, never on a later date: on a later Day page (work ahead,
+// Sunday "Work anyway") that is TODAY (habitTarget). The log is ticked by writing it, so a tick on a written log explains where to undo it.
+function toggleHabit(t,dt){
+ if(t.kind==='log'){
+  const focusLog=()=>setTimeout(()=>{const ta=$('#daylog');ta&&ta.focus()},50);
+  if(!logDone(dt)){rerender();focusLog();toast('Write 2-3 lines in the daily log; the task ticks itself');return}
+  toast('This ticks because the log for '+(dt===todayISO()?'today':fmtD(dt))+' is written. Clear the log box to untick it.');focusLog();return}
+ const was=cmtDone(dt);ui.justDone=was?null:t.id;setHabit(t,dt,!was);if(was)Sfx.play('untick');rerender()}
+function toggleTask(t,d,pageDate){
+ if(isDaily(t))return toggleHabit(t,habitTarget(pageDate));
  if(tDone(t)){ui.justDone=null;setTaskDone(t,false);Sfx.play('untick');rerender();return}
  if(t.answer&&!hasAnswer(t)){ui.sel[d.id]=t.id;ui.focusAnswer=true;rerender();toast('Write your answer in the answer box first');return}
  if(t.proof&&!(S.tasks[t.id]&&S.tasks[t.id].proof)){ui.sel[d.id]=t.id;ui.focusProof=true;rerender();toast('Add the proof link first (GitHub/LinkedIn URL)');return}
  if(isCal(t)){computeSchedule();const pd=SCHED.postDate[t.id];if(pd&&pd>todayISO()){confirmBox('Not due yet',(isPost(t)?'Your post calendar allows 1 post a day and 2 a week.':'There is one business case a week.')+' This one is due on '+fmtD(pd)+'. Already '+(isPost(t)?'published':'finished')+' it? Then mark it done.','Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}}
  const pr=taskProgress(t);if(pr&&!pr.complete){confirmBox('Practice is not finished',`${pr.res}/${pr.n} items resolved${pr.quiz&&!pr.qd?', quiz pending':''}. Mark done anyway? (Practice stats stay accurate.)`,'Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}
  ui.justDone=t.id;setTaskDone(t,true);rerender()}
-function taskRow(t,d,selected,select,from){const done=doneIn(t,habitDt(d));const pr=taskProgress(t);const jd=done&&ui.justDone===t.id;
- const ck=h('button',{class:'check'+(done?' on':pr&&pr.res&&!done?' part':'')+(jd?' justdone':''),'aria-label':(done?'Undo: ':'Mark done: ')+t.t,'aria-pressed':String(done),onclick:e=>{e.stopPropagation();toggleTask(t,d)}},ic('check','sm'));
+function taskRow(t,d,selected,select,from,pageDate){const done=doneIn(t,habitTarget(pageDate));const pr=taskProgress(t);const jd=done&&ui.justDone===t.id;
+ const ck=h('button',{class:'check'+(done?' on':pr&&pr.res&&!done?' part':'')+(jd?' justdone':''),'aria-label':(done?'Undo: ':'Mark done: ')+t.t,'aria-pressed':String(done),onclick:e=>{e.stopPropagation();toggleTask(t,d,pageDate)}},ic('check','sm'));
  if(jd){for(let i=0;i<8;i++){const sp=h('i',{class:'spark'});sp.style.setProperty('--a',(i*45)+'deg');ck.appendChild(sp)}setTimeout(()=>{if(ui.justDone===t.id)ui.justDone=null},900)}
  const row=h('div',{class:'task'+(done?' done':'')+(jd?' justdone':''),role:'button',tabindex:'0','data-id':t.id,'aria-selected':String(!!selected),onclick:()=>select(t),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(t)}}},
-  ck,h('div',{},h('div',{class:'ttl',text:t.t}),h('div',{class:'meta'},from?h('span',{class:'chip plain daychip'},typeof from==='string'?from:'Day '+d.n):null,taskMeta(t),!from&&done&&!isDaily(t)&&doneDate(t)&&doneDate(t)!==(ui.viewDate||d.date)?h('span',{class:'chip ok'},ic('check','sm'),'Done '+fmtD(doneDate(t))):null)),h('span',{class:'est'},ic(KIND_IC[t.kind]||'star','sm'),' ',t.est||fmtMin(t.min)));return row}
+  ck,h('div',{},h('div',{class:'ttl',text:t.t}),h('div',{class:'meta'},from?h('span',{class:'chip plain daychip'},typeof from==='string'?from:'Day '+d.n):null,taskMeta(t),!from&&done&&!isDaily(t)&&doneDate(t)&&doneDate(t)!==(pageDate||d.date)?h('span',{class:'chip ok'},ic('check','sm'),'Done '+fmtD(doneDate(t))):null)),h('span',{class:'est'},ic(KIND_IC[t.kind]||'star','sm'),' ',t.est||fmtMin(t.min)));return row}
 function taskGuide(g){return h('div',{class:'guide'},
  h('div',{class:'gsec'},h('div',{class:'glab',text:'What'}),h('p',{text:g.what}),g.items?h('ul',{},g.items.map(x=>h('li',{text:x}))):null),
  h('div',{class:'gsec'},h('div',{class:'glab',text:'Why'}),h('p',{text:g.why})),
  h('div',{class:'gsec'},h('div',{class:'glab',text:'How'}),h('ol',{},g.how.map(x=>h('li',{text:x})))),
  h('div',{class:'gsec gdone'},h('div',{class:'glab',text:'Done when'}),h('p',{text:g.done})))}
 function isVideo(u){return /youtu\.?be|youtube\.com/.test(u)}
-function taskDetail(t,d){if(!t)return h('p',{class:'muted',text:'Choose a task.'});const o=S.tasks[t.id]||{};const done=doneIn(t,habitDt(d));const box=h('div',{});
+function taskDetail(t,d,pageDate){if(!t)return h('p',{class:'muted',text:'Choose a task.'});const o=S.tasks[t.id]||{};const done=doneIn(t,habitTarget(pageDate));const box=h('div',{});
  add(box,[h('div',{class:'row wrap',style:{marginBottom:'10px'}},taskMeta(t),h('span',{class:'chip plain',text:t.must?'Must':'Stretch'}),h('span',{class:'chip plain'},ic('timer','sm'),t.est||fmtMin(t.min))),h('h2',{text:t.t})]);
  if(t.g)add(box,[taskGuide(t.g)]);
  if(t.detail)add(box,[h('p',{class:'muted',text:t.detail})]);
@@ -1223,14 +1236,14 @@ function taskDetail(t,d){if(!t)return h('p',{class:'muted',text:'Choose a task.'
  else{const note=h('textarea',{class:'input',id:'tnote',rows:'3',placeholder:'Notes (optional)',onchange:e=>{const n=Object.assign({},S.tasks[t.id]||{},{note:e.target.value,t:now()});S.tasks[t.id]=n;save();toast('Note saved')}});note.value=o.note||'';
    add(box,[h('div',{class:'field',style:{margin:'12px 0'}},h('label',{for:'tnote',text:'Notes'}),note)]);}
  add(box,[h('button',{class:'btn ghost sm',style:{marginBottom:'8px'},onclick:()=>feedbackForm('Day '+d.n+' · '+t.t.slice(0,80))},ic('bulb','sm'),'Problem or feedback on this task?')]);
- add(box,[h('div',{class:'row wrap'},h('button',{class:'btn '+(done?'':'primary'),onclick:()=>toggleTask(t,d)},ic(done?'x':'check','sm'),done?'Undo done':'Mark done'),
+ add(box,[h('div',{class:'row wrap'},h('button',{class:'btn '+(done?'':'primary'),onclick:()=>toggleTask(t,d,pageDate)},ic(done?'x':'check','sm'),done?'Undo done':'Mark done'),
   done&&o.done&&!t.daily?h('span',{class:'tiny muted',text:'Done '+fmtD(o.date||dayOf(o.done))+(o.auto?' (auto)':o.manual?' (manual)':'')}):null)]);
  return box}
-function logCard(dt,days){const l=logOf(dt)||{};const ta=h('textarea',{class:'input',id:'daylog',rows:'4',placeholder:'2-5 lines: what you learned today, where you got stuck.'});ta.value=l.text||'';
+function logCard(dt){const l=logOf(dt)||{};const ta=h('textarea',{class:'input',id:'daylog',rows:'4',placeholder:'2-5 lines: what you learned today, where you got stuck.'});ta.value=l.text||'';
  const st=h('span',{class:'tiny muted',text:l.t?'Saved '+fmtTime(l.t):''});const fut=dt>todayISO();if(fut){ta.disabled=true;ta.placeholder='The log for '+fmtD(dt)+' opens on that day.'}
- ta.addEventListener('input',()=>{clearTimeout(ui.dayLogT);ui.dayLogT=setTimeout(()=>{const w0=logDone(dt),before=JSON.stringify(days.map(x=>{const lt=x.tasks.find(y=>y.kind==='log');return lt?tDone(lt):1}));
-  S.logs[dt]={text:ta.value,t:now()};syncDaily();save();st.textContent='Saved '+fmtTime(now());
-  const after=JSON.stringify(days.map(x=>{const lt=x.tasks.find(y=>y.kind==='log');return lt?tDone(lt):1}));if(before!==after||w0!==logDone(dt)){Sfx.play('tick');toast('Daily log task done');const keep=document.activeElement===ta,pos=ta.selectionStart;rerender();if(keep){const n=$('#daylog');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}}},700)});
+ ta.addEventListener('input',()=>{clearTimeout(ui.dayLogT);ui.dayLogT=setTimeout(()=>{const w0=logDone(dt);
+  S.logs[dt]={text:ta.value,t:now()};save();st.textContent='Saved '+fmtTime(now());
+  if(w0!==logDone(dt)){computeSchedule();Sfx.play('tick');toast(logDone(dt)?'Daily log task done':'The daily log needs 20+ characters to count');const keep=document.activeElement===ta,pos=ta.selectionStart;rerender();if(keep){const n=$('#daylog');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}}},700)});
  const cover='';
  return h('section',{class:'card'},h('div',{class:'row between'},h('h3',{style:{margin:0}},'Daily log · '+(dt===todayISO()?'Today, ':'')+fmtD(dt)),st),h('p',{class:'tiny muted',style:{margin:'4px 0 8px'},text:cover+'This log goes into the Drive backup so Claude can read it and help.'}),ta)}
 
