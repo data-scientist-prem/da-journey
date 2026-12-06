@@ -416,7 +416,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.12.06-1';
+const APP_VER='2026.12.06-2';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -1126,7 +1126,8 @@ function viewDay(sl){const t=todayISO();
  add(list,[sec('Done on a rest day (bonus)',st.bonus,{icon:'star',collapsed:true,note:'Tasks of this day you finished on a Sunday or another rest day. They count, so this day is lighter.'})]);
  add(list,[sec('Done ahead',st.ahead,{icon:'zap',cls:'ahead slidein',from:true,note:isFut?'':'Ticked from later days. They are done, so those days got lighter (a fully finished day moved here and the days after it moved up).'})]);
  if(isFut&&st.earlierDone)add(list,[h('p',{class:'tiny muted',text:plural(st.earlierDone,'task')+' of this day were already done ahead; they show on the day they were done.'})]);
- add(list,[logCard(sl.date,g?[g]:[])]);
+ // the Daily log belongs to a calendar date and opens on that date: on a later day's page (work ahead, or a rest day) the box is TODAY's log, never a disabled box for the later date (Prem, 6 Dec 2026)
+ add(list,[isFut?logCard(t,SCHED.todaySlot&&SCHED.todaySlot.g?[SCHED.todaySlot.g]:[]):logCard(sl.date,g?[g]:[])]);
  add(panel,[sel?taskDetail(sel,dayOfT(sel)):h('p',{class:'muted',text:'Nothing on this day yet.'})]);
  add(wrap,[h('div',{class:'split'},list,panel)]);return wrap}
 function doneOn(dt){const out=[];IX.study.forEach(d=>d.tasks.forEach(t=>{if(doneDate(t)===dt)out.push({t,d})}));return out}
@@ -1141,7 +1142,8 @@ function offDayView(dt){const inf=offInfo(dt)||{kind:'rest',title:'No study sche
    h('div',{class:'row wrap',style:{justifyContent:'center',gap:'8px'}},
     inf.kind==='user'?h('button',{class:'btn',onclick:()=>{setDayOff(dt,false);toast('Day off removed. The plan moved back.');rerender()}},ic('refresh','sm'),'Undo day off'):null,
     nx&&dt===t?h('a',{class:'btn primary',href:'#/day/'+nx.id},'Work anyway: Day '+nx.n,ic('right','sm')):null,
-    h('a',{class:'btn ghost',href:'#/plan'},'View plan'))))}
+    h('a',{class:'btn ghost',href:'#/plan'},'View plan'))),
+  (dt===t&&(doneOn(dt).length||(logOf(dt)&&logOf(dt).text)))?h('div',{style:{marginTop:'16px'}},logCard(dt,[])):null)}
 function offStreakText(dt,inf){if(inf.kind!=='user')return'Rest day: no effect on your streak.';const si=streakInfo();
  if(si.covered.some(x=>x.date===dt))return'A spare day covered today; your '+plural(si.cur,'day')+' streak is safe.';
  if(si.usedFreeze.includes(dt))return'A streak freeze covered today; your '+plural(si.cur,'day')+' streak is safe ('+si.freezes+' of 3 freezes left).';
@@ -1238,7 +1240,7 @@ function viewPlan(){computeSchedule();const wrap=h('div',{class:'wrap'});const S
  add(wrap,[h('div',{class:'card',style:{marginBottom:'20px'}},h('div',{class:'row between'},h('b',{text:'Content done'}),h('span',{class:'est',text:Math.round(gDone/IX.study.length*100)+'%'})),h('div',{class:'bar',style:{marginTop:'8px'}},h('i',{style:{width:(gDone/IX.study.length*100)+'%'}})),
   h('p',{class:'small',style:{margin:'10px 0 0'},text:paceTxt}),
   SCHED.carryMin?h('p',{class:'small',style:{margin:'6px 0 0'},text:'~'+fmtMin(SCHED.carryMin)+' of unfinished must work is carried into today.'}):null,
-  h('p',{class:'tiny muted',style:{margin:'6px 0 0'},text:'A day is a study date. Unfinished tasks move to the next day (on top). The daily log and LinkedIn comment are once per calendar day. LinkedIn posts follow their own calendar: at most 1 a day and 2 a week. Tasks of a later day done today move to today\'s page; a later day finished today moves into today and every later day moves up one number. A day off pushes everything by one study day. Sundays are rest days; work done on a rest day is a bonus (that day gets lighter; a whole day finished moves the plan up). 7-8 Dec is Milestone 3.'}),
+  h('p',{class:'tiny muted',style:{margin:'6px 0 0'},text:'A day is a study date. Unfinished tasks move to the next day (on top). The daily log and LinkedIn comment are once per calendar day. LinkedIn posts follow their own calendar: at most 1 a day and 2 a week. Tasks of a later day done today move to today\'s page; a later day finished today moves into today and every later day moves up one number. A day off pushes everything by one study day. Sundays are rest days; work done on a rest day is a bonus (that day gets lighter; a whole day finished moves the plan up).'}),
   upOff.length?h('div',{class:'row wrap',style:{gap:'6px',marginTop:'10px'}},h('span',{class:'tiny muted',text:'Planned days off:'}),upOff.map(x=>h('button',{class:'chip plain offchip',title:'Remove this day off',onclick:()=>confirmBox('Remove day off on '+fmtD(x)+'?','The plan moves back by one study day.','Remove',()=>{setDayOff(x,false);rerender()})},ic('coffee','sm'),fmtD(x),ic('x','sm')))):null)]);
  C.meta.blocks.forEach(b=>{const sd=SL.filter(x=>x.g&&x.g.block===b.id);if(!sd.length)return;const gb=IX.study.filter(d=>d.block===b.id);const bd=gb.filter(d=>realDone(d)).length;
   const ds=sd.map(x=>x.date).sort();const a=ds[0],z=ds[ds.length-1];const tiles=sd.map(x=>({dt:x.date,n:x.n,el:()=>dayTile(x)}));
