@@ -416,7 +416,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.12.06-2';
+const APP_VER='2026.12.06-3';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -1132,7 +1132,7 @@ function viewDay(sl){const t=todayISO();
  add(wrap,[h('div',{class:'split'},list,panel)]);return wrap}
 function doneOn(dt){const out=[];IX.study.forEach(d=>d.tasks.forEach(t=>{if(doneDate(t)===dt)out.push({t,d})}));return out}
 function restDayView(d){return offDayView(d.date)}
-function offDayView(dt){const inf=offInfo(dt)||{kind:'rest',title:'No study scheduled',note:''};const nf=nextFutureSlot();const nx=nf?Object.assign({},nf.g,{n:nf.n,date:nf.date,id:nf.n}):null;const t=todayISO();
+function offDayView(dt){ui.viewDate=dt;const inf=offInfo(dt)||{kind:'rest',title:'No study scheduled',note:''};const nf=nextFutureSlot();const nx=nf?Object.assign({},nf.g,{n:nf.n,date:nf.date,id:nf.n}):null;const t=todayISO();
  return h('div',{class:'wrap'},h('div',{class:'pagehead'},h('div',{},h('div',{class:'eyebrow',text:(dt===t?'Today · ':'')+fmtD(dt)}),h('h1',{text:inf.title}),h('p',{text:inf.note}))),
   h('div',{class:'card donecard offcard popin'},h('div',{class:'big officon'},ic('coffee','lg'),h('span',{class:'steam'},h('i'),h('i'),h('i'))),
    h('h2',{text:inf.kind==='user'?'Enjoy the break':inf.kind==='fixed'?'No DA tasks today':'Rest day'}),
@@ -1143,6 +1143,8 @@ function offDayView(dt){const inf=offInfo(dt)||{kind:'rest',title:'No study sche
     inf.kind==='user'?h('button',{class:'btn',onclick:()=>{setDayOff(dt,false);toast('Day off removed. The plan moved back.');rerender()}},ic('refresh','sm'),'Undo day off'):null,
     nx&&dt===t?h('a',{class:'btn primary',href:'#/day/'+nx.id},'Work anyway: Day '+nx.n,ic('right','sm')):null,
     h('a',{class:'btn ghost',href:'#/plan'},'View plan'))),
+  (dt===t&&(()=>{const hg=(nf&&nf.g)||IX.study[IX.study.length-1],cm=hg&&hg.tasks.find(x=>x.daily==='comment');if(!cm)return null;
+   return h('section',{class:'card',style:{marginTop:'16px'}},h('div',{class:'row between'},h('h3',{style:{margin:0},text:'Every day'}),h('span',{class:'tiny muted',text:'Optional on a rest day'})),h('div',{class:'tasks',style:{marginTop:'8px'}},taskRow(cm,hg,false,()=>{},false)))})()),
   (dt===t&&(doneOn(dt).length||(logOf(dt)&&logOf(dt).text)))?h('div',{style:{marginTop:'16px'}},logCard(dt,[])):null)}
 function offStreakText(dt,inf){if(inf.kind!=='user')return'Rest day: no effect on your streak.';const si=streakInfo();
  if(si.covered.some(x=>x.date===dt))return'A spare day covered today; your '+plural(si.cur,'day')+' streak is safe.';
@@ -1169,19 +1171,21 @@ function hasAnswer(t){return !!((S.tasks[t.id]||{}).note||'').trim()}
 function dailyLeftText(main,dt){const miss=main.filter(x=>isDaily(x)&&!habitDone(x,dt));if(!miss.length)return'';
  if(dt===todayISO())return' Still to do today: '+miss.map(x=>x.kind==='log'?'write the daily log':'post your LinkedIn comment').join(' and ')+'.';
  return' Not ticked yet: '+miss.map(x=>x.kind==='log'?'daily log':'LinkedIn comment').join(' and ')+'. You can record this until the end of '+fmtD(addDays(dt,BACKFILL_DAYS))+'.'}
+// a daily habit (the log row, the LinkedIn comment) belongs to a date that has started. On a later Day page (work ahead, Sunday "Work anyway") it is TODAY's habit, never "opens on that day" (Prem, 6 Dec 2026, log box and comment)
+const habitDt=d=>{const v=ui.viewDate||(d&&d.date)||todayISO();return v>todayISO()?todayISO():v};
 function toggleTask(t,d){
  // the daily log row belongs to the date of the open page: it is ticked by writing that date's log, never re-dated to today
- if(t.kind==='log'){const dt=ui.viewDate||d.date||todayISO();if(dt>todayISO()){toast('This is a daily habit: it opens on '+fmtD(dt));return}
+ if(t.kind==='log'){const dt=habitDt(d);
   if(!logDone(dt)){rerender();setTimeout(()=>{const ta=$('#daylog');ta&&ta.focus()},50);toast('Write 2-3 lines in the daily log; the task ticks itself');return}
   if(dt!==todayISO()){toast('The log for '+fmtD(dt)+' is saved. Edit the log box to change it.');return}}
- if(t.daily){const dt=ui.viewDate||todayISO();if(dt>todayISO()){toast('This is a daily habit: it opens on '+fmtD(dt));return}const was=cmtDone(dt);ui.justDone=was?null:t.id;setHabit(t,dt,!was);if(was)Sfx.play('untick');rerender();return}
+ if(t.daily){const dt=habitDt(d);const was=cmtDone(dt);ui.justDone=was?null:t.id;setHabit(t,dt,!was);if(was)Sfx.play('untick');rerender();return}
  if(tDone(t)){ui.justDone=null;setTaskDone(t,false);Sfx.play('untick');rerender();return}
  if(t.answer&&!hasAnswer(t)){ui.sel[d.id]=t.id;ui.focusAnswer=true;rerender();toast('Write your answer in the answer box first');return}
  if(t.proof&&!(S.tasks[t.id]&&S.tasks[t.id].proof)){ui.sel[d.id]=t.id;ui.focusProof=true;rerender();toast('Add the proof link first (GitHub/LinkedIn URL)');return}
  if(isCal(t)){computeSchedule();const pd=SCHED.postDate[t.id];if(pd&&pd>todayISO()){confirmBox('Not due yet',(isPost(t)?'Your post calendar allows 1 post a day and 2 a week.':'There is one business case a week.')+' This one is due on '+fmtD(pd)+'. Already '+(isPost(t)?'published':'finished')+' it? Then mark it done.','Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}}
  const pr=taskProgress(t);if(pr&&!pr.complete){confirmBox('Practice is not finished',`${pr.res}/${pr.n} items resolved${pr.quiz&&!pr.qd?', quiz pending':''}. Mark done anyway? (Practice stats stay accurate.)`,'Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}
  ui.justDone=t.id;setTaskDone(t,true);rerender()}
-function taskRow(t,d,selected,select,from){const done=doneIn(t,ui.viewDate||d.date);const pr=taskProgress(t);const jd=done&&ui.justDone===t.id;
+function taskRow(t,d,selected,select,from){const done=doneIn(t,habitDt(d));const pr=taskProgress(t);const jd=done&&ui.justDone===t.id;
  const ck=h('button',{class:'check'+(done?' on':pr&&pr.res&&!done?' part':'')+(jd?' justdone':''),'aria-label':(done?'Undo: ':'Mark done: ')+t.t,'aria-pressed':String(done),onclick:e=>{e.stopPropagation();toggleTask(t,d)}},ic('check','sm'));
  if(jd){for(let i=0;i<8;i++){const sp=h('i',{class:'spark'});sp.style.setProperty('--a',(i*45)+'deg');ck.appendChild(sp)}setTimeout(()=>{if(ui.justDone===t.id)ui.justDone=null},900)}
  const row=h('div',{class:'task'+(done?' done':'')+(jd?' justdone':''),role:'button',tabindex:'0','data-id':t.id,'aria-selected':String(!!selected),onclick:()=>select(t),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(t)}}},
@@ -1192,7 +1196,7 @@ function taskGuide(g){return h('div',{class:'guide'},
  h('div',{class:'gsec'},h('div',{class:'glab',text:'How'}),h('ol',{},g.how.map(x=>h('li',{text:x})))),
  h('div',{class:'gsec gdone'},h('div',{class:'glab',text:'Done when'}),h('p',{text:g.done})))}
 function isVideo(u){return /youtu\.?be|youtube\.com/.test(u)}
-function taskDetail(t,d){if(!t)return h('p',{class:'muted',text:'Choose a task.'});const o=S.tasks[t.id]||{};const done=doneIn(t,ui.viewDate||d.date);const box=h('div',{});
+function taskDetail(t,d){if(!t)return h('p',{class:'muted',text:'Choose a task.'});const o=S.tasks[t.id]||{};const done=doneIn(t,habitDt(d));const box=h('div',{});
  add(box,[h('div',{class:'row wrap',style:{marginBottom:'10px'}},taskMeta(t),h('span',{class:'chip plain',text:t.must?'Must':'Stretch'}),h('span',{class:'chip plain'},ic('timer','sm'),t.est||fmtMin(t.min))),h('h2',{text:t.t})]);
  if(t.g)add(box,[taskGuide(t.g)]);
  if(t.detail)add(box,[h('p',{class:'muted',text:t.detail})]);
@@ -1224,9 +1228,9 @@ function taskDetail(t,d){if(!t)return h('p',{class:'muted',text:'Choose a task.'
  return box}
 function logCard(dt,days){const l=logOf(dt)||{};const ta=h('textarea',{class:'input',id:'daylog',rows:'4',placeholder:'2-5 lines: what you learned today, where you got stuck.'});ta.value=l.text||'';
  const st=h('span',{class:'tiny muted',text:l.t?'Saved '+fmtTime(l.t):''});const fut=dt>todayISO();if(fut){ta.disabled=true;ta.placeholder='The log for '+fmtD(dt)+' opens on that day.'}
- ta.addEventListener('input',()=>{clearTimeout(ui.dayLogT);ui.dayLogT=setTimeout(()=>{const before=JSON.stringify(days.map(x=>{const lt=x.tasks.find(y=>y.kind==='log');return lt?tDone(lt):1}));
+ ta.addEventListener('input',()=>{clearTimeout(ui.dayLogT);ui.dayLogT=setTimeout(()=>{const w0=logDone(dt),before=JSON.stringify(days.map(x=>{const lt=x.tasks.find(y=>y.kind==='log');return lt?tDone(lt):1}));
   S.logs[dt]={text:ta.value,t:now()};syncDaily();save();st.textContent='Saved '+fmtTime(now());
-  const after=JSON.stringify(days.map(x=>{const lt=x.tasks.find(y=>y.kind==='log');return lt?tDone(lt):1}));if(before!==after){Sfx.play('tick');toast('Daily log task done');const keep=document.activeElement===ta,pos=ta.selectionStart;rerender();if(keep){const n=$('#daylog');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}}},700)});
+  const after=JSON.stringify(days.map(x=>{const lt=x.tasks.find(y=>y.kind==='log');return lt?tDone(lt):1}));if(before!==after||w0!==logDone(dt)){Sfx.play('tick');toast('Daily log task done');const keep=document.activeElement===ta,pos=ta.selectionStart;rerender();if(keep){const n=$('#daylog');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}}},700)});
  const cover='';
  return h('section',{class:'card'},h('div',{class:'row between'},h('h3',{style:{margin:0}},'Daily log · '+(dt===todayISO()?'Today, ':'')+fmtD(dt)),st),h('p',{class:'tiny muted',style:{margin:'4px 0 8px'},text:cover+'This log goes into the Drive backup so Claude can read it and help.'}),ta)}
 
