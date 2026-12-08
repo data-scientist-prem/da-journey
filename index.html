@@ -416,7 +416,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.12.08-1';
+const APP_VER='2026.12.08-2';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -1451,11 +1451,13 @@ function viewProject(id){const p=IX.project[id];if(!p)return h('p',{class:'empty
  const dl=h('div',{class:'card',style:{marginTop:'14px'}},h('h3',{text:'Deliverables checklist'}));(p.deliverables||[]).forEach((x,k)=>{const on=!!(pp.d||{})[k];add(dl,[h('div',{class:'checkrow'},h('button',{class:'check'+(on?' on':''),'aria-pressed':String(on),'aria-label':x,onclick:()=>{const d=Object.assign({},pp.d||{});d[k]=!on;setP({d})}},ic('check','sm')),h('span',{text:x}))])});
  add(wrap,[dl]);
  if(p.done_when)add(wrap,[list('Done when',p.done_when)]);
+ if(p.save_to)add(wrap,[h('div',{class:'card',style:{marginTop:'14px'}},h('h3',{text:'Where to save'}),h('p',{style:{margin:0,overflowWrap:'anywhere'},text:p.save_to}))]);
+ if(p.publish){const c=list('Publish',p.publish);c.style.overflowWrap='anywhere';add(wrap,[c])}
  if(p.check_numbers){const nums=list('Check numbers',p.check_numbers);const ul=nums.lastChild;ul.hidden=true;const b=h('button',{class:'btn sm',onclick:()=>{ul.hidden=!ul.hidden}},ic('eye','sm'),'Show / hide (open after you finish)');nums.insertBefore(b,ul);add(wrap,[nums])}
  if(p.out_of_scope)add(wrap,[h('div',{class:'card',style:{marginTop:'14px'}},h('h3',{text:'Out of scope'}),h('p',{style:{margin:0},text:p.out_of_scope}))]);
- for(const k of Object.keys(p))if(!['id','title','goal','data_options','questions','deliverables','scenario','data_title','data_notes','requirements','stages','done_when','check_numbers','out_of_scope'].includes(k)){const v=p[k];add(wrap,[h('div',{class:'card'},h('h3',{text:k.replace(/_/g,' ')}),Array.isArray(v)?h('ul',{style:{paddingLeft:'20px',margin:0}},v.map(x=>h('li',{text:typeof x==='string'?x:JSON.stringify(x)}))):h('div',{class:'tpl',text:typeof v==='string'?v:JSON.stringify(v,null,2)}),typeof v==='string'&&v.length>80?h('button',{class:'btn sm',onclick:()=>copyText(v)},ic('copy','sm'),'Copy'):null)])}
+ for(const k of Object.keys(p))if(!['id','title','goal','data_options','questions','deliverables','scenario','data_title','data_notes','requirements','stages','done_when','check_numbers','out_of_scope','no_ship','folder','save_to','publish'].includes(k)){const v=p[k];add(wrap,[h('div',{class:'card'},h('h3',{text:k.replace(/_/g,' ')}),Array.isArray(v)?h('ul',{style:{paddingLeft:'20px',margin:0}},v.map(x=>h('li',{text:typeof x==='string'?x:JSON.stringify(x)}))):h('div',{class:'tpl',text:typeof v==='string'?v:JSON.stringify(v,null,2)}),typeof v==='string'&&v.length>80?h('button',{class:'btn sm',onclick:()=>copyText(v)},ic('copy','sm'),'Copy'):null)])}
  const url=h('input',{class:'input',type:'url',placeholder:'GitHub repo / dashboard link',value:pp.url||''});
- add(wrap,[h('div',{class:'card'},h('h3',{text:'Ship it'}),h('p',{class:'small muted',text:'When the project is complete (README + link), add the link here and mark it Shipped (+150 XP).'}),h('div',{class:'row wrap'},url,h('button',{class:'btn primary',onclick:()=>{const v=url.value.trim();if(!/^https?:\/\/\S+\.\S+/.test(v)){toast('Enter a valid link');return}setP({url:v,shipped:true});toast('Project shipped!')}},ic('check','sm'),'Mark shipped'),pp.shipped?h('button',{class:'btn ghost',onclick:()=>setP({shipped:false})},'Undo'):null))]);
+ if(!p.no_ship)add(wrap,[h('div',{class:'card'},h('h3',{text:'Ship it'}),h('p',{class:'small muted',text:'After the upload described under Publish, paste the link of the project folder on GitHub here and mark it Shipped (+150 XP).'}),h('div',{class:'row wrap'},url,h('button',{class:'btn primary',onclick:()=>{const v=url.value.trim();if(!/^https?:\/\/\S+\.\S+/.test(v)){toast('Enter a valid link');return}setP({url:v,shipped:true});toast('Project shipped!')}},ic('check','sm'),'Mark shipped'),pp.shipped?h('button',{class:'btn ghost',onclick:()=>setP({shipped:false})},'Undo'):null))]);
  const tasks=Object.values(IX.task).filter(x=>x.t.ref_project===id);if(tasks.length)add(wrap,[h('div',{class:'card'},h('h3',{text:'Tasks for this project in the plan'}),tasks.map(x=>h('div',{class:'checkrow'},h('span',{class:'check'+(tDone(x.t)?' on':''),'aria-hidden':'true'},ic('check','sm')),h('a',{href:'#/day/'+x.d.id,text:'Day '+x.d.n+': '+x.t.t}))))]);
  return wrap}
 
