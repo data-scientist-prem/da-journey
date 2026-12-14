@@ -416,7 +416,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.12.13-2';
+const APP_VER='2026.12.14-1';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -515,7 +515,7 @@ let flmN=0;
 function flame(size,dim,frozen){const id='fg'+(++flmN);const w=document.createElement('span');w.className='flm'+(frozen?' frozen':dim?' dim':'');w.setAttribute('aria-hidden','true');
  w.innerHTML=`<svg viewBox="0 0 24 24" width="${size||20}" height="${size||20}"><defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${frozen?'#0369a1':'#dc2626'}"/><stop offset=".55" stop-color="${frozen?'#0ea5e9':'#ea580c'}"/><stop offset="1" stop-color="${frozen?'#bae6fd':'#f59e0b'}"/></linearGradient></defs><path class="fo" fill="url(#${id})" d="M12 1.8c.9 3.4 5.6 5.6 5.6 11a5.6 5.6 0 0 1-11.2 0c0-2.3 1.1-4 2.3-5.1.4 1.7 1.4 2.8 2.6 2.8-.4-3 .1-6.2.7-8.7z"/><path class="fi" fill="#fde68a" d="M12 21.2a2.9 2.9 0 0 1-2.9-2.9c0-1.6 1.2-2.6 2-3.8.3 1 .9 1.6 1.6 1.6-.1-.9.2-2 .6-2.7 1 1.2 1.6 2.7 1.6 4.4a2.9 2.9 0 0 1-2.9 3.4z"/></svg>`;return w}
 function freezeTag(n){return freezeSlots(n,true)}
-function spareChip(n){return n>0?h('span',{class:'spare',title:'Spare day: you finished a whole day ahead. It covers a day off or a missed day without using a freeze.'},plural(n,'spare day')):null}
+function spareChip(n){return n>0?h('span',{class:'spare',title:'Spare day: you finished a whole day ahead. It is used only when a day is taken off or skipped, and then it keeps your streak safe without using a freeze. A new day starting does not use it. The lead is counted in whole days finished, so a day that ends with less than a whole day done also shortens it.'},plural(n,'spare day')):null}
 const ICE='<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ice" d="M7 3h7l5 5-2 11-5 3-5-3-2-9z"/><path class="ice2" d="M9 9a3 3 0 0 0 6 0c0 2-1.2 4.5-3 6-1.8-1.5-3-4-3-6z"/><path class="ice3" d="M8 5l2 0M17 9l1 1"/></svg>';
 // three freeze slots: filled ice for each ready freeze, a dashed empty shell for the rest
 function freezeSlots(n,small){const w=h('span',{class:'fslots'+(small?' sm':''),title:n+' of 3 streak freezes ready','aria-label':n+' of 3 streak freezes ready'});
@@ -824,24 +824,30 @@ const restDates=()=>({has:dt=>isOffDate(dt)});
  - not covered: a freeze if one is ready (you start with 1), otherwise the streak breaks (with no streak yet nothing is used or broken). A freeze or a break wipes the pace back to 0;
  - each Mon-Sat week fully inside the journey in which all study days counted (covered days count) earns 1 freeze (max 3);
  - today is judged when it is over, except a day off taken for today (judged at once);
- - after a freeze is used the flame shows frozen until the next counted day. */
+ - after a freeze is used the flame shows frozen until the next counted day;
+ - SPARE DAY DISPLAY (14 Dec, Prem's 2nd report; first was 28 Nov): the chip shows the spare days banked BEFORE today. A new day starting must not use, hide or 'cover' anything:
+   a spare day is used only when a study date really goes by with no counting work (a day off taken for it, or the date ended without work). `pace` is the true pace including
+   today's study date (used to plan a day off ahead); `spare` is the banked count (pace with today's own, unfinished study date added back). Test: build/sparetest.py. */
 const STARTER_FREEZES=1,MAX_SPARE=2;
 // whole days finished, by the date their last must task (daily log not needed) was done: same meaning as 'day complete' everywhere else
 function finishedDays(){const f={};IX.study.forEach(g=>{if(g.type!=='study')return;const m=realMust(g);if(!m.length||!m.every(tDone))return;let last='';m.forEach(x=>{const dd=doneDate(x);if(dd&&dd>last)last=dd});if(last)f[last]=(f[last]||0)+1});return f}
 function streakInfo(){const a=activity();const fin=finishedDays();const t=todayISO();const counts=x=>!!(a[x]&&(a[x].min>=90||a[x].daysDone>0));
  const st=C.meta.start;const ds=Object.keys(a).sort();let d=ds.length&&ds[0]<st?ds[0]:st;
- let cur=0,best=0,fr=STARTER_FREEZES,used=[],breaks=[],earned=[],covered=[],weekOK=true,frozen=null,L=0;let coverToday=false;
+ let cur=0,best=0,fr=STARTER_FREEZES,used=[],breaks=[],earned=[],covered=[],weekOK=true,frozen=null,L=0;let coverToday=false,pending=0;
  while(d<=t){const dow=parseISO(d).getDay();if(dow===1)weekOK=true;const neutral=(isRestDow(d)||isFixedOff(d))&&!isUserOff(d);const judge=d<t||isUserOff(d);
-  L+=(fin[d]||0);if(d>=st&&!isRestDow(d)&&!isFixedOff(d))L-=1;
+  const study=d>=st&&!isRestDow(d)&&!isFixedOff(d);
+  L+=(fin[d]||0);if(study)L-=1;
+  // today is a study date that is not over and no whole day is finished yet: its -1 is real for planning (pace) but must not touch the chip yet
+  if(d===t&&study&&!judge&&!(fin[d]>0))pending=1;
   if(counts(d)){cur++;frozen=null}
   else if(!neutral&&judge){
    if(L>=0){covered.push({date:d,off:isUserOff(d),len:cur,left:L})}
    else{weekOK=false;if(cur>0){if(fr>0){fr--;used.push({date:d,off:isUserOff(d),len:cur});frozen=d}else{breaks.push({date:d,len:cur,off:isUserOff(d)});cur=0;frozen=null}}L=Math.max(0,L+1)}}
   L=Math.min(L,MAX_SPARE);
-  if(d===t&&!counts(d)&&!neutral&&L>=0)coverToday=true;
+  if(d===t&&judge&&!counts(d)&&!neutral&&L>=0)coverToday=true;
   if(dow===6){const mon=addDays(d,-5);if(mon>=st&&weekOK&&(d<t||counts(d))){if(fr<3){fr++;earned.push({date:d,n:fr})}}weekOK=false}
   best=Math.max(best,cur);d=addDays(d,1)}
- return{cur,best,freezes:fr,usedFreeze:used.map(x=>x.date),used,breaks,earned,covered,spare:Math.max(0,L),pace:L,coverToday,frozen:cur>0&&frozen?frozen:null,todayCounts:counts(t)}}
+ return{cur,best,freezes:fr,usedFreeze:used.map(x=>x.date),used,breaks,earned,covered,spare:Math.max(0,L+pending),pace:L,coverToday,frozen:cur>0&&frozen?frozen:null,todayCounts:counts(t)}}
 // Planned day off ahead: will a spare day cover it? Shows how many more tasks are needed if not.
 function coverFor(dt){const t=todayISO();const si=streakInfo();
  const need=Object.keys(S.off||{}).filter(x=>x>t&&x<dt&&isUserOff(x)&&!isRestDow(x)&&!isFixedOff(x)).length+1;
@@ -1121,7 +1127,7 @@ function viewDay(sl){const t=todayISO();
  const sub=isPast?(st.movedOut?plural(st.movedOut,'unfinished task')+' moved to later days.':'Everything planned for this day was finished.')+(backfillOpen(sl.date)?dailyLeftText(st.main,sl.date):''):isFut?'~'+fmtMin(tm)+' of must work'+(st.earlierDone?' · '+plural(st.earlierDone,'task')+' already done ahead':''):complete?'Great. Stretch tasks are optional.':'~'+fmtMin(tm-dm)+' of must tasks left';
  add(wrap,[h('section',{class:'card hero','aria-label':'Day progress'},h('div',{class:'ring'+(pct>=1?' full':'')},ringSVG(pct,0,(ui.ring=ui.ring||{})[K]),(()=>{ui.ring[K]=pct;return null})(),h('div',{class:'lbl'},h('b',{text:Math.round(pct*100)+'%'}),h('span',{text:isPast?'worked':'must done'}))),
   h('div',{},h('h2',{style:{marginBottom:'6px'},text:head}),h('p',{class:'muted',style:{margin:0}},sub)),
-  h('div',{class:'stats-mini'},h('div',{class:'streak'+(st2.frozen?' frozen':'')},flame(32,!st2.todayCounts,!!st2.frozen),h('div',{},h('div',{class:'row',style:{gap:'8px'}},'Streak: '+plural(st2.cur,'day')+(st2.frozen?' · frozen':'')),h('div',{class:'tiny',style:{fontWeight:500},text:st2.todayCounts?'Today counts':st2.coverToday?(isUserOff(todayISO())?'Day off today: covered by the days you finished ahead. Streak safe.':'Today is covered by the days you finished ahead. Study 90+ min to keep that lead.'):st2.frozen?'A freeze saved it. Study 90+ min today to continue.':'90+ min of must tasks today extends your streak'}),h('div',{class:'row',style:{gap:'6px',marginTop:'6px'}},freezeSlots(st2.freezes),h('span',{class:'tiny',style:{fontWeight:600},text:st2.freezes+' of 3 freezes'}),spareChip(st2.spare)))),
+  h('div',{class:'stats-mini'},h('div',{class:'streak'+(st2.frozen?' frozen':'')},flame(32,!st2.todayCounts,!!st2.frozen),h('div',{},h('div',{class:'row',style:{gap:'8px'}},'Streak: '+plural(st2.cur,'day')+(st2.frozen?' · frozen':'')),h('div',{class:'tiny',style:{fontWeight:500},text:st2.todayCounts?'Today counts':st2.coverToday?'Day off today: covered by a spare day. Streak safe.':st2.frozen?'A freeze saved it. Study 90+ min today to continue.':'90+ min of must tasks today extends your streak'}),h('div',{class:'row',style:{gap:'6px',marginTop:'6px'}},freezeSlots(st2.freezes),h('span',{class:'tiny',style:{fontWeight:600},text:st2.freezes+' of 3 freezes'}),spareChip(st2.spare)))),
    h('div',{class:'lvl'},h('div',{class:'row'},h('span',{text:'Level '+x.L+' · '+x.title}),h('span',{class:'muted',text:x.xp+' XP'})),h('div',{class:'bar',style:{marginTop:'6px'}},h('i',{style:{width:Math.round(x.pct*100)+'%'}})))))]);
  const ucv=upcomingCover();if(ucv)add(wrap,[h('div',{class:'note small '+(ucv.covered?'green':'amber'),style:{margin:'0 0 12px'},text:coverText(ucv)})]);
  const list=h('div',{class:'stack'});
