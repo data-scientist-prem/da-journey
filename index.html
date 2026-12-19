@@ -424,7 +424,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.12.19-1';
+const APP_VER='2026.12.20-1';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -1218,7 +1218,7 @@ function toggleTask(t,d,pageDate){
  if(tDone(t)){ui.justDone=null;setTaskDone(t,false);Sfx.play('untick');rerender();return}
  if(t.answer&&!hasAnswer(t)){ui.sel[d.id]=t.id;ui.focusAnswer=true;rerender();toast('Write your answer in the answer box first');return}
  if(t.proof&&!(S.tasks[t.id]&&S.tasks[t.id].proof)){ui.sel[d.id]=t.id;ui.focusProof=true;rerender();toast('Add the proof link first (GitHub/LinkedIn URL)');return}
- if(isCal(t)){computeSchedule();const pd=SCHED.postDate[t.id];if(pd&&pd>todayISO()){confirmBox('Not due yet',(isPost(t)?'Your post calendar allows 1 post a day and 2 a week.':'There is one business case a week.')+' This one is due on '+fmtD(pd)+'. Already '+(isPost(t)?'published':'finished')+' it? Then mark it done.','Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}}
+ if(isCal(t)){computeSchedule();const pd=SCHED.postDate[t.id];if(pd&&pd>todayISO()){confirmBox('Not due yet',(isPost(t)?'Your post calendar allows 1 post a day and '+POSTS_PER_WEEK+' a week.':'There is one business case a week.')+' This one is due on '+fmtD(pd)+'. Already '+(isPost(t)?'published':'finished')+' it? Then mark it done.','Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}}
  const pr=taskProgress(t);if(pr&&!pr.complete){confirmBox('Practice is not finished',`${pr.res}/${pr.n} items resolved${pr.quiz&&!pr.qd?', quiz pending':''}. Mark done anyway? (Practice stats stay accurate.)`,'Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}
  ui.justDone=t.id;setTaskDone(t,true);rerender()}
 function taskRow(t,d,selected,select,from,pageDate){const done=doneIn(t,habitTarget(pageDate));const pr=taskProgress(t);const jd=done&&ui.justDone===t.id;
@@ -1280,7 +1280,7 @@ function viewPlan(){computeSchedule();const wrap=h('div',{class:'wrap'});const S
  add(wrap,[h('div',{class:'card',style:{marginBottom:'20px'}},h('div',{class:'row between'},h('b',{text:'Content done'}),h('span',{class:'est',text:Math.round(gDone/IX.study.length*100)+'%'})),h('div',{class:'bar',style:{marginTop:'8px'}},h('i',{style:{width:(gDone/IX.study.length*100)+'%'}})),
   h('p',{class:'small',style:{margin:'10px 0 0'},text:paceTxt}),
   SCHED.carryMin?h('p',{class:'small',style:{margin:'6px 0 0'},text:'~'+fmtMin(SCHED.carryMin)+' of unfinished must work is carried into today.'}):null,
-  h('p',{class:'tiny muted',style:{margin:'6px 0 0'},text:'A day is a study date. Unfinished tasks move to the next day (on top). The daily log and LinkedIn comment are once per calendar day. LinkedIn posts follow their own calendar: at most 1 a day and 2 a week. Tasks of a later day done today move to today\'s page; a later day finished today moves into today and every later day moves up one number. A day off pushes everything by one study day. Sundays are rest days; work done on a rest day is a bonus (that day gets lighter; a whole day finished moves the plan up).'}),
+  h('p',{class:'tiny muted',style:{margin:'6px 0 0'},text:'A day is a study date. Unfinished tasks move to the next day (on top). The daily log and LinkedIn comment are once per calendar day. LinkedIn posts follow their own calendar: at most 1 a day and '+POSTS_PER_WEEK+' a week. Tasks of a later day done today move to today\'s page; a later day finished today moves into today and every later day moves up one number. A day off pushes everything by one study day. Sundays are rest days; work done on a rest day is a bonus (that day gets lighter; a whole day finished moves the plan up).'}),
   upOff.length?h('div',{class:'row wrap',style:{gap:'6px',marginTop:'10px'}},h('span',{class:'tiny muted',text:'Planned days off:'}),upOff.map(x=>h('button',{class:'chip plain offchip',title:'Remove this day off',onclick:()=>confirmBox('Remove day off on '+fmtD(x)+'?','The plan moves back by one study day.','Remove',()=>{setDayOff(x,false);rerender()})},ic('coffee','sm'),fmtD(x),ic('x','sm')))):null)]);
  C.meta.blocks.forEach(b=>{const sd=SL.filter(x=>x.g&&x.g.block===b.id);if(!sd.length)return;const gb=IX.study.filter(d=>d.block===b.id);const bd=gb.filter(d=>realDone(d)).length;
   const ds=sd.map(x=>x.date).sort();const a=ds[0],z=ds[ds.length-1];const tiles=sd.map(x=>({dt:x.date,n:x.n,el:()=>dayTile(x)}));
