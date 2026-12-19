@@ -424,7 +424,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.12.18-1';
+const APP_VER='2026.12.19-1';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -631,9 +631,9 @@ function migrateIds(){if(!C||!C.idmap)return migrateLogs();let ch=migrateLogs();
  (the LinkedIn comment). It is asked once per date, never blocks a day, never carries over, and finishing later days
  early does not ask for it again. Use isDaily(t) everywhere; never test for the log kind to mean "daily". */
 const isDaily=t=>t.kind==='log'||!!t.daily;
-/* LinkedIn posts follow their own calendar (Prem, 4 Dec 2026): max 1 a date and 2 a Mon-Sun week, never before their content day.
+/* LinkedIn posts follow their own calendar (Prem, 4 Dec 2026): max 1 a date and 3 a Mon-Sun week (3 since 19 Dec 2026; the plan carries 3 a week from the week of 21 Dec), never before their content day.
  Working ahead does not pull them forward and they never block a day from finishing; a due post stays on Today until done. */
-const isPost=t=>t.kind==='post',POSTS_PER_WEEK=2;
+const isPost=t=>t.kind==='post',POSTS_PER_WEEK=3;
 // calendar streams: tasks paced by the week, not by the plan. LinkedIn posts, and the business case "of the week" (t.weekly).
 const CAL_RULE={post:POSTS_PER_WEEK,case:1};
 const calOf=t=>isPost(t)?'post':t.weekly||null,isCal=t=>!!calOf(t);
@@ -768,9 +768,10 @@ function planStream(stream,perWeek,t,G,gsl,out){const day={},week={},open=[];
  const projDay={};if(stream==='case')for(const g of G)if(g.proj&&g.sched!=='done'&&gsl[g.id])projDay[gsl[g.id].date]=true;
  const take=d=>{day[d]=true;const w=weekStart(d);week[w]=(week[w]||0)+1};
  for(const g of G)for(const x of g.tasks){if(calOf(x)!==stream)continue;const dd=doneDate(x);if(dd)take(dd);else open.push([x,g])}
+ // the third weekly post (key autopost3:) is a proof-of-work post, not tied to one day's content: it keeps its own calendar week even when the study days run late (19 Dec 2026, 3 a week)
  // required ones first, so an optional one that is skipped never pushes a required one to a later week
  for(const must of [true,false]){let prev='';
- for(const [x,g] of open){if((x.must!==false)!==must)continue;let d=g.sched==='done'?t:(gsl[g.id]?gsl[g.id].date:g.base);if(d<t)d=t;if(prev&&d<=prev)d=addDays(prev,1);
+ for(const [x,g] of open){if((x.must!==false)!==must)continue;let d=g.sched==='done'?t:((x.key||'').indexOf('autopost3:')===0?g.base:(gsl[g.id]?gsl[g.id].date:g.base));if(d<t)d=t;if(prev&&d<=prev)d=addDays(prev,1);
   d=nextStudyDate(d);for(let i=0;i<400&&(day[d]||projDay[d]||(week[weekStart(d)]||0)>=perWeek);i++)d=nextStudyDate(addDays(d,1));
   out[x.id]=d;prev=d;take(d)}}}
 const postSlot=t=>{const d=doneDate(t)||SCHED.postDate[t.id];return SCHED.slots.find(s=>s.date===d)||SCHED.slots[SCHED.slots.length-1]||null};
