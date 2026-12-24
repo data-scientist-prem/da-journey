@@ -424,12 +424,12 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.12.23-2';
+const APP_VER='2026.12.24-1';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
  SCOPE:'openid email https://www.googleapis.com/auth/drive.file',
- FOLDER:'DA Journey Data', FILE:'da-journey-progress.json',
+ FOLDER:'DA Journey Data', FILE:'da-journey-progress.json', WFILE:'da-journey-widget.json',
  PYODIDE:['https://cdn.jsdelivr.net/pyodide/v0.27.5/full/','https://cdn.jsdelivr.net/pyodide/v0.26.4/full/']
 };
 const DEV=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&/[?&]dev=1/.test(location.search);
@@ -941,7 +941,7 @@ const Drive=(()=>{
   location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p}
  function silent(){if(!conn()||ok()||!navigator.onLine||notReady())return false;const l=+sessionStorage.getItem('daj-silent')||0;if(Date.now()-l<10*60*1000)return false;
   const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;sessionStorage.setItem('daj-silent',Date.now());go(true);return true}
- function signOut(){const t=tok&&tok.t;tok=null;state='idle';['daj-gtoken','daj-gconn','daj-folder','daj-file'].forEach(k=>localStorage.removeItem(k));
+ function signOut(){const t=tok&&tok.t;tok=null;state='idle';['daj-gtoken','daj-gconn','daj-folder','daj-file','daj-wfile'].forEach(k=>localStorage.removeItem(k));
   if(t)fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(t),{method:'POST'}).catch(()=>{});updateSyncUI()}
  async function api(url,opt={}){const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+tok.t}});
   if(r.status===401){tok=null;localStorage.removeItem(TK);setTimeout(silent,500);throw new Error('sign-in refreshing')}
@@ -953,16 +953,25 @@ const Drive=(()=>{
   if(f)id=f.id;else{const r=await(await api(G+'?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:CFG.FOLDER,mimeType:'application/vnd.google-apps.folder'})})).json();id=r.id}
   localStorage.setItem('daj-folder',id);return id}
  async function fileId(fid){let id=localStorage.getItem('daj-file');if(id)return id;const f=await findOne(`name='${CFG.FILE}' and '${fid}' in parents and trashed=false`);if(f){localStorage.setItem('daj-file',f.id);return f.id}return null}
+ // writes one JSON file of the app folder (makes it when it has no id yet) and returns its id
+ async function put(id,fid,name,description,data){const body=JSON.stringify(data);
+  if(id){await api(`${U}/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body});return id}
+  const b='daj'+Date.now(),meta=JSON.stringify({name,parents:[fid],mimeType:'application/json',description});
+  const r=await(await api(U+'?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`})).json();return r.id}
+ // small copy of the summary for the phone streak widget: Drive tools read at most 256 KB and the progress file grows past that.
+ // The widget needs 'currentDay' first and 'postDigest' after the values (build/drivetest.py checks it). A failure here never touches the backup; the file is looked up again next time.
+ async function syncWidget(fid,stamp){const K='daj-wfile';try{let id=localStorage.getItem(K);
+   if(!id){const f=await findOne(`name='${CFG.WFILE}' and '${fid}' in parents and trashed=false`);id=f&&f.id}
+   localStorage.setItem(K,await put(id,fid,CFG.WFILE,'DA Journey streak for the phone widget (auto). Do not edit by hand.',{...stamp,_summary:{...stamp._summary,postDigest:null,openFeedback:undefined}}))}
+  catch(e){localStorage.removeItem(K)}}
  async function sync(loud){if(!ok()||busy)return;busy=true;state='busy';updateSyncUI();
   try{const fid=await folderId();let id=await fileId(fid);
    if(id){const r=await fetch(`${G}/${id}?alt=media`,{headers:{Authorization:'Bearer '+tok.t}});
     if(r.status===404){localStorage.removeItem('daj-file');id=null}else if(r.ok){const remote=await r.json().catch(()=>null);if(remote&&mergeState(remote))rerender()}}
-   const body=JSON.stringify(Object.assign({},S,{_app:'DA Journey',_ver:APP_VER,_savedAt:new Date().toISOString(),_summary:summary()}));
-   if(id)await api(`${U}/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body});
-   else{const b='daj'+Date.now(),meta=JSON.stringify({name:CFG.FILE,parents:[fid],mimeType:'application/json',description:'DA Journey progress backup (auto). Do not edit by hand.'});
-    const r=await(await api(U+'?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`})).json();
-    localStorage.setItem('daj-file',r.id)}
-   state='done';last=Date.now();localStorage.setItem('daj-lastsync',last);if(loud)toast('Synced to Google Drive')}
+   const stamp={_app:'DA Journey',_ver:APP_VER,_savedAt:new Date().toISOString(),_summary:summary()};
+   localStorage.setItem('daj-file',await put(id,fid,CFG.FILE,'DA Journey progress backup (auto). Do not edit by hand.',Object.assign({},S,stamp)));
+   state='done';last=Date.now();localStorage.setItem('daj-lastsync',last);if(loud)toast('Synced to Google Drive');
+   await syncWidget(fid,stamp)}
   catch(e){state='err';err=e.message||'network';if(loud)toast('Drive sync failed: '+err)}
   busy=false;updateSyncUI()}
  function auto(now){if(ok())sync();else if(now)silent()}
@@ -985,7 +994,7 @@ const Drive=(()=>{
 })();
 function summary(){const st=streakInfo(),x=xpInfo(),p=pace();const cur=currentDay();const T=SCHED.todaySlot,nf=SCHED.slots.find(z=>z.kind==='future');const CS=T||nf;const offs=Object.keys(S.off||{}).filter(isUserOff).sort();
  return{currentDay:cur&&CS?CS.n:'finished',currentDayTitle:CS&&CS.g?CS.g.title:'',plannedToday:p.planned?p.planned.n:0,behindDays:p.behind||0,aheadDays:p.ahead||0,
-  daysDone:SCHED.slots.filter(z=>z.kind==='past').length+(todayComplete()?1:0),totalDays:SCHED.slots.length,contentDaysDone:IX.study.filter(d=>realDone(d)).length,contentDaysTotal:IX.study.length,carryMin:SCHED.carryMin||0,xp:x.xp,level:x.L,streak:st.cur,bestStreak:st.best,streakFreezes:st.freezes,spareDays:st.spare,streakFrozen:!!st.frozen,
+  daysDone:SCHED.slots.filter(z=>z.kind==='past').length+(todayComplete()?1:0),totalDays:SCHED.slots.length,contentDaysDone:IX.study.filter(d=>realDone(d)).length,contentDaysTotal:IX.study.length,carryMin:SCHED.carryMin||0,xp:x.xp,level:x.L,streak:st.cur,bestStreak:st.best,streakFreezes:st.freezes,spareDays:st.spare,streakFrozen:!!st.frozen,todayCounts:!!st.todayCounts,
   solved:Object.values(S.prac).filter(q=>q.ok).length,applications:Object.values(S.kit.apps).filter(a=>!a.del&&a.status!=='target').length,targets:Object.values(S.kit.apps).filter(a=>!a.del&&a.status==='target').length,projected:projectedFinish(),target:C.meta.target||C.meta.end,scheduledToday:T?{day:T.n,title:T.g?T.g.title:'',status:T.off?'day off':todayComplete()?'done':'pending'}:null,daysOff:offs,daysOffCount:offs.length,restDaysWorked:Object.keys(S.work||{}).filter(isWorkDate).sort(),postDigest:postDigest(),openFeedback:Object.values(S.fb||{}).filter(f=>f.status==='open').map(f=>({where:f.where,text:f.text,day:f.day,created:f.created}))}}
 // for Claude (reads this file via Google Drive): what to post about next
 function postDigest(){const cur=currentDay();const posts=IX.study.flatMap(x=>x.tasks.filter(y=>y.kind==='post').map(y=>({t:y,d:x})));
