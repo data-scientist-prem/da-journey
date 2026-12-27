@@ -424,7 +424,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.12.24-1';
+const APP_VER='2026.12.27-1';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -631,9 +631,9 @@ function migrateIds(){if(!C||!C.idmap)return migrateLogs();let ch=migrateLogs();
  (the LinkedIn comment). It is asked once per date, never blocks a day, never carries over, and finishing later days
  early does not ask for it again. Use isDaily(t) everywhere; never test for the log kind to mean "daily". */
 const isDaily=t=>t.kind==='log'||!!t.daily;
-/* LinkedIn posts follow their own calendar (Prem, 4 Dec 2026): max 1 a date and 3 a Mon-Sun week (3 since 19 Dec 2026; the plan carries 3 a week from the week of 21 Dec), never before their content day.
+/* LinkedIn posts follow their own calendar (Prem, 4 Dec 2026): max 1 a date and 2 a Mon-Sun week (3 from 19 to 27 Dec 2026; back to 2 while SQL gets the time, decide again at the Block 3 review), never before their content day.
  Working ahead does not pull them forward and they never block a day from finishing; a due post stays on Today until done. */
-const isPost=t=>t.kind==='post',POSTS_PER_WEEK=3;
+const isPost=t=>t.kind==='post',POSTS_PER_WEEK=2;
 // calendar streams: tasks paced by the week, not by the plan. LinkedIn posts, and the business case "of the week" (t.weekly).
 const CAL_RULE={post:POSTS_PER_WEEK,case:1};
 const calOf=t=>isPost(t)?'post':t.weekly||null,isCal=t=>!!calOf(t);
@@ -809,11 +809,15 @@ function setDayOff(dt,on,reason){S.off=S.off||{};S.off[dt]={on:!!on,t:now(),reas
 // rest <-> study switch for a Sunday / fixed off date (today only in the UI). Finished tasks stay done; they are bonus work on a rest date.
 function setWork(dt,on){S.work=S.work||{};S.work[dt]={on:!!on,t:now()};if(on&&isUserOff(dt)){S.off[dt]={on:false,t:now(),reason:''}}save();computeSchedule()}
 
+/* The last work session of a project can be ticked only when its file deliverables are ticked on the project page (Prem, 27 Dec 2026:
+ Project #1 had every session ticked while the dashboard was still open). t.needs={p:project id,d:[deliverable indexes]}, set in build/plan_dec27.py. */
+function openNeeds(t){if(!t.needs)return[];const p=IX.project[t.needs.p],d=(S.kit.proj[t.needs.p]||{}).d||{};return t.needs.d.filter(k=>!d[k]).map(k=>p.deliverables[k])}
+
 /* ---------- practice helpers ---------- */
 const prs=id=>S.prac[id]||null;
 function itemResolved(id){const p=S.prac[id];return !!(p&&(p.ok||p.peeked||p.gaveup))}
 function taskItems(t){const s=IX.set[t.set];if(!s)return{probs:[],items:[],quiz:false};
- const probs=(s.problems||[]).filter((p,i)=>!t.idx||t.idx.includes(i));const items=s.items||[];
+ const probs=(s.problems||[]).filter((p,i)=>!t.idx||t.idx.includes(i));const items=(s.items||[]).filter((p,i)=>!t.idx||t.idx.includes(i));
  const quiz=!!(s.quiz&&s.quiz.length)&&(!t.idx);return{s,probs,items,quiz}}
 function taskProgress(t){if(!t.set)return null;const {probs,items,quiz,s}=taskItems(t);const list=probs.concat(items);
  const res=list.filter(p=>itemResolved(p.id)).length,ok=list.filter(p=>S.prac[p.id]&&S.prac[p.id].ok).length;
@@ -1228,6 +1232,7 @@ function toggleHabit(t,dt){
 function toggleTask(t,d,pageDate){
  if(isDaily(t))return toggleHabit(t,habitTarget(pageDate));
  if(tDone(t)){ui.justDone=null;setTaskDone(t,false);Sfx.play('untick');rerender();return}
+ const nd=openNeeds(t);if(nd.length){confirmBox('Finish the deliverables first','This is the last work session of the project, so it is done when these are ticked in the Deliverables checklist: '+nd.join('; ')+'.','Open the checklist',()=>{location.hash='#/project/'+t.needs.p});return}
  if(t.answer&&!hasAnswer(t)){ui.sel[d.id]=t.id;ui.focusAnswer=true;rerender();toast('Write your answer in the answer box first');return}
  if(t.proof&&!(S.tasks[t.id]&&S.tasks[t.id].proof)){ui.sel[d.id]=t.id;ui.focusProof=true;rerender();toast('Add the proof link first (GitHub/LinkedIn URL)');return}
  if(isCal(t)){computeSchedule();const pd=SCHED.postDate[t.id];if(pd&&pd>todayISO()){confirmBox('Not due yet',(isPost(t)?'Your post calendar allows 1 post a day and '+POSTS_PER_WEEK+' a week.':'There is one business case a week.')+' This one is due on '+fmtD(pd)+'. Already '+(isPost(t)?'published':'finished')+' it? Then mark it done.','Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}}
@@ -1249,6 +1254,7 @@ function taskDetail(t,d,pageDate){if(!t)return h('p',{class:'muted',text:'Choose
  if(t.g)add(box,[taskGuide(t.g)]);
  if(t.detail)add(box,[h('p',{class:'muted',text:t.detail})]);
  if(t.links&&t.links.length)add(box,[h('div',{class:'reslist'},t.links.map(l=>h('a',{class:'res',href:l.u,target:'_blank',rel:'noopener'},ic(isVideo(l.u)?'video':'ext'),h('div',{style:{flex:1,minWidth:0}},h('div',{text:l.t}),h('div',{class:'sub',text:l.u.replace(/^https?:\/\/(www\.)?/,'').slice(0,60)})),ic('ext','sm'))))]);
+ if(t.needs&&!done){const nd=openNeeds(t),n=t.needs.d.length;add(box,[h('p',{class:'note small',text:'File deliverables ticked: '+(n-nd.length)+' of '+n+(nd.length?'. Still open: '+nd.join('; ')+'.':'. You can tick this session now.')})])}
  // in-app actions
  const acts=h('div',{class:'row wrap',style:{margin:'10px 0'}});
  if(t.set){const pr=taskProgress(t);add(acts,[h('a',{class:'btn primary',href:'#/set/'+t.set+'/'+t.id},ic('play','sm'),pr&&pr.res?'Continue practice':'Start practice')])}
@@ -1363,7 +1369,7 @@ function viewSet(id,taskId){const s=IX.set[id];if(!s)return h('p',{class:'empty'
  if(s.dl)add(wrap,[h('div',{class:'note row wrap between',style:{marginBottom:'14px'}},h('span',{},ic('file','sm'),' ',s.file,'. Practise in this file, not in Satish\'s: your video practice changes his file. If you break the data, download it again.'),h('a',{class:'btn sm primary',href:s.dl,download:s.dl},ic('download','sm'),'Download drill workbook'))]);
  else if(s.file){const repo=s.subject==='powerbi'?'https://github.com/SatishDhawale/Power-BI-7-Hours-Masterclass-Practice-Files-with-Project':'https://github.com/SatishDhawale/Excel_For_Data_Analysis';
   add(wrap,[h('div',{class:'note row wrap between',style:{marginBottom:'14px'}},h('span',{},ic('file','sm'),' ',s.file),h('a',{class:'btn sm',href:repo,target:'_blank',rel:'noopener'},ic('download','sm'),'Practice files (GitHub)'))])}
- if(s.kind==='drill')add(wrap,[drillView(s)]);
+ if(s.kind==='drill')add(wrap,[drillView(s,t)]);
  else if(s.kind==='quiz')add(wrap,[quizView(s)]);
  else add(wrap,[codeWorkspace(s,t)]);return wrap}
 function mockTimer(id){const key='daj-mock-'+id;const box=h('div',{class:'card',style:{padding:'12px 16px'}});
@@ -1424,10 +1430,11 @@ function diffBlock(exp,got){const a=Grade.norm(exp).split('\n'),b=Grade.norm(got
  return h('details',{class:'mini',open:true,style:{marginTop:'8px'}},h('summary',{text:'Line by line: expected vs your output'}),h('div',{class:'tblwrap'},h('table',{class:'tbl',style:{fontFamily:'var(--mono)'}},h('thead',{},h('tr',{},h('th',{text:'#'}),h('th',{text:'Expected'}),h('th',{text:'Got'}))),h('tbody',{},rows))))}
 
 /* ---------- drills (Excel / Power BI answers) ---------- */
-function drillView(s){const box=h('div',{class:'stack'});const head=h('div',{});
- const drawHead=()=>{const x=setStats(s);head.innerHTML='';add(head,[h('div',{class:'card',style:{padding:'12px 16px'}},h('div',{class:'row between'},h('b',{text:x.ok+'/'+x.n+' correct'}),h('span',{class:'small muted',text:'Get the answer with a formula in Excel/Power BI, then check it here.'})),h('div',{class:'bar',style:{marginTop:'8px'}},h('i',{style:{width:(x.ok/x.n*100)+'%'}})))])};
+function drillView(s,task){const box=h('div',{class:'stack'});const head=h('div',{});
+ const its=s.items.map((it,k)=>({it,k})).filter(x=>!task||!task.idx||task.idx.includes(x.k));
+ const drawHead=()=>{const x={n:its.length,ok:its.filter(z=>(S.prac[z.it.id]||{}).ok).length};head.innerHTML='';add(head,[h('div',{class:'card',style:{padding:'12px 16px'}},h('div',{class:'row between'},h('b',{text:x.ok+'/'+x.n+' correct'}),h('span',{class:'small muted',text:'Get the answer with a formula in Excel/Power BI, then check it here.'})),h('div',{class:'bar',style:{marginTop:'8px'}},h('i',{style:{width:(x.ok/x.n*100)+'%'}})))])};
  drawHead();add(box,[head]);
- s.items.forEach((it,k)=>{const ps=S.prac[it.id]||{};const inp=h('input',{class:'input',inputmode:it.type==='num'?'decimal':'text',placeholder:it.type==='num'?'Number':'Answer','aria-label':'Answer '+(k+1),value:ps.ans||'',style:{maxWidth:'260px'}});
+ its.forEach(({it,k})=>{const ps=S.prac[it.id]||{};const inp=h('input',{class:'input',inputmode:it.type==='num'?'decimal':'text',placeholder:it.type==='num'?'Number':'Answer','aria-label':'Answer '+(k+1),value:ps.ans||'',style:{maxWidth:'260px'}});
   const msg=h('div',{class:'small'});const fbox=h('div',{});
   const show=()=>{msg.innerHTML='';const p2=S.prac[it.id]||{};if(p2.ok)add(msg,[h('span',{class:'chip ok'},ic('check','sm'),'Correct'+(p2.peeked?' (after viewing the formula)':''))]);else if(p2.tries)add(msg,[h('span',{class:'chip bad'},ic('x','sm'),'Not correct yet ('+p2.tries+(p2.tries===1?' try)':' tries)'))])};
   const check=()=>{const g=Grade.drill(it,inp.value);if(!g){toast('Enter your answer');return}if(g.msg){toast(g.msg);return}const p2=S.prac[it.id]||{};setPrac(it.id,{ans:inp.value,tries:(p2.tries||0)+1,ok:p2.ok||g.ok});save();Sfx.play(g.ok?'correct':'wrong');if(!g.ok){inp.classList.remove('shake');void inp.offsetWidth;inp.classList.add('shake')}checkLevelUp();show();drawHead();autoComplete(s.id)};
