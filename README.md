@@ -6,4 +6,4 @@ This repository contains only the app code and the learning content (roadmap, pr
 
 Practice datasets referenced: Satish Dhawale's public practice files (GitHub), codebasics resume project challenges. Python practice content adapted from the owner's earlier Python trial.
 
-Version: v2026.11.25-2
+Version: v2026.12.30-1
