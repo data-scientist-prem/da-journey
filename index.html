@@ -424,7 +424,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2026.12.30-1';
+const APP_VER='2027.01.01-1';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -762,7 +762,10 @@ function computeSchedule(){const t=todayISO(),G=IX.study;
  SCHED={today:t,slots,todaySlot,end,projEnd:pe,groupSlot:gsl,carryMin:carry,postDate:planPosts(t,G,gsl)};return SCHED}
 const weekStart=dt=>addDays(dt,-((parseISO(dt).getDay()+6)%7));
 // date for every calendar task (post, weekly case) that is not done yet; each stream is paced on its own
-function planPosts(t,G,gsl){const out={};for(const k in CAL_RULE)planStream(k,CAL_RULE[k],t,G,gsl,out);return out}
+// calMove[task id]={from,proj}: why a calendar task is later than the first day it could have had (Prem, 30 Dec 2026: the case left Today without a word).
+// proj = the free days it skipped because they are project days (a day whose week was already full is not one of them).
+let calMove={};
+function planPosts(t,G,gsl){const out={};calMove={};for(const k in CAL_RULE)planStream(k,CAL_RULE[k],t,G,gsl,out);return out}
 function planStream(stream,perWeek,t,G,gsl,out){const day={},week={},open=[];
  // the business case never lands on a project day (Prem, 17 Dec 2026: a project day has no other study)
  const projDay={};if(stream==='case')for(const g of G)if(g.proj&&g.sched!=='done'&&gsl[g.id])projDay[gsl[g.id].date]=true;
@@ -772,12 +775,18 @@ function planStream(stream,perWeek,t,G,gsl,out){const day={},week={},open=[];
  // required ones first, so an optional one that is skipped never pushes a required one to a later week
  for(const must of [true,false]){let prev='';
  for(const [x,g] of open){if((x.must!==false)!==must)continue;let d=g.sched==='done'?t:((x.key||'').indexOf('autopost3:')===0?g.base:(gsl[g.id]?gsl[g.id].date:g.base));if(d<t)d=t;if(prev&&d<=prev)d=addDays(prev,1);
-  d=nextStudyDate(d);for(let i=0;i<400&&(day[d]||projDay[d]||(week[weekStart(d)]||0)>=perWeek);i++)d=nextStudyDate(addDays(d,1));
-  out[x.id]=d;prev=d;take(d)}}}
+  d=nextStudyDate(d);const from=d,proj=[],full=z=>(week[weekStart(z)]||0)>=perWeek;
+  for(let i=0;i<400&&(day[d]||projDay[d]||full(d));i++){if(projDay[d]&&!day[d]&&!full(d))proj.push(d);d=nextStudyDate(addDays(d,1))}
+  out[x.id]=d;prev=d;take(d);if(d!==from)calMove[x.id]={from,proj}}}}
+// calendar tasks that would be on date dt if it were not a project day
+const movedFrom=dt=>Object.keys(calMove).filter(id=>calMove[id].proj.includes(dt)).map(id=>({t:IX.task[id].t,to:SCHED.postDate[id]}));
 const postSlot=t=>{const d=doneDate(t)||SCHED.postDate[t.id];return SCHED.slots.find(s=>s.date===d)||SCHED.slots[SCHED.slots.length-1]||null};
 const isBonusDate=dt=>isRestDate(dt)&&!isUserOff(dt);
 const slotByN=n=>SCHED.slots.find(x=>x.n===+n)||null;
 const dayNo=g=>{const sl=g&&SCHED.groupSlot[g.id];return sl?sl.n:(g?g.n:0)};
+// the number of the day a task is shown on: the day it was done, else the day its block sits on now. Never print the plan's own number (g.n):
+// it differs as soon as a day off, a missed date or work ahead moves the plan (1 Jan 2027: the project page said Day 39 for a task on Day 37).
+const taskDay=x=>{const dd=doneDate(x.t),s=dd&&SCHED.slots.find(z=>z.date===dd);return s?s.n:dayNo(x.d)};
 // what a day page shows
 function slotTasks(sl){const G=IX.study,out={carry:[],main:[],ahead:[],bonus:[],earlierDone:0,movedOut:0};if(!sl)return out;
  const D=sl.date,isT=sl.kind==='today',isF=sl.kind==='future',isLast=sl===SCHED.slots[SCHED.slots.length-1];
@@ -1170,9 +1179,12 @@ function viewDay(sl){const t=todayISO();
   const mins=arr.reduce((a,z)=>a+z.min,0);const hd=h('div',{class:'secthead'},h('h3',{},opt.icon?ic(opt.icon,'sm'):null,title),h('span',{class:'est',text:arr.filter(z=>doneIn(z,hdt)).length+'/'+arr.length+' · '+fmtMin(mins)}));
   if(opt.collapsed)return h('details',{class:'secfold'+(opt.cls?' '+opt.cls:'')},h('summary',{},hd),opt.note?h('p',{class:'tiny muted',style:{margin:'0 0 8px'},text:opt.note}):null,box);
   return h('section',{class:opt.cls||''},hd,opt.note?h('p',{class:'tiny muted',style:{margin:'-4px 0 8px'},text:opt.note}):null,box)};
+ // a business case that this project day pushed to a later day: say where it went (Prem, 30 Dec 2026)
+ const mv=isPast?[]:movedFrom(sl.date);
  const cm=st.carry.filter(z=>z.must),cs=st.carry.filter(z=>!z.must);
  add(list,[sec(isPast?'LinkedIn comment':'Do this first',cmtL,{icon:'cal',note:isToday?'Post your LinkedIn comment before the other tasks.':''})]);
  if(isToday){add(list,[sec('Pending from earlier days',cm,{icon:'cal',cls:'carry',from:true,note:'Unfinished must tasks from earlier days. Finish these too.'}),sec('Optional from earlier days',cs,{icon:'cal',collapsed:true,from:true})])}
+ if(mv.length)add(list,[h('div',{class:'note small movednote'},ic('cal','sm'),mv.map(x=>{const to=SCHED.slots.find(z=>z.date===x.to);return h('span',{},' '+x.t.t+' moved to ',to?h('a',{href:'#/day/'+to.n},fmtD(x.to)+' (Day '+to.n+')'):fmtD(x.to),': '+(isToday?'today':'this')+' is a project day, so no other study task is planned.')}))]);
  add(list,[sec(isPast?'Planned for this day':'Must',rest.filter(z=>z.must&&!isDaily(z))),sec('Every day',rest.filter(z=>z.must&&isDaily(z)),{icon:'cal'}),sec('Stretch (optional)',rest.filter(z=>!z.must))]);
  if(isPast)add(list,[sec('Finished from earlier days',st.carry,{icon:'cal',from:true})]);
  add(list,[sec('Done on a rest day (bonus)',st.bonus,{icon:'star',collapsed:true,note:'Tasks of this day you finished on a Sunday or another rest day. They count, so this day is lighter.'})]);
@@ -1235,14 +1247,14 @@ function toggleTask(t,d,pageDate){
  const nd=openNeeds(t);if(nd.length){confirmBox('Finish the deliverables first','This is the last work session of the project, so it is done when these are ticked in the Deliverables checklist: '+nd.join('; ')+'.','Open the checklist',()=>{location.hash='#/project/'+t.needs.p});return}
  if(t.answer&&!hasAnswer(t)){ui.sel[d.id]=t.id;ui.focusAnswer=true;rerender();toast('Write your answer in the answer box first');return}
  if(t.proof&&!(S.tasks[t.id]&&S.tasks[t.id].proof)){ui.sel[d.id]=t.id;ui.focusProof=true;rerender();toast('Add the proof link first (GitHub/LinkedIn URL)');return}
- if(isCal(t)){computeSchedule();const pd=SCHED.postDate[t.id];if(pd&&pd>todayISO()){confirmBox('Not due yet',(isPost(t)?'Your post calendar allows 1 post a day and '+POSTS_PER_WEEK+' a week.':'There is one business case a week.')+' This one is due on '+fmtD(pd)+'. Already '+(isPost(t)?'published':'finished')+' it? Then mark it done.','Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}}
+ if(isCal(t)){computeSchedule();const pd=SCHED.postDate[t.id];if(pd&&pd>todayISO()){confirmBox('Not due yet',(isPost(t)?'Your post calendar allows 1 post a day and '+POSTS_PER_WEEK+' a week.':'There is one business case a week.'+((calMove[t.id]||{proj:[]}).proj.length?' It also skips project days ('+calMove[t.id].proj.map(fmtD).join(', ')+'), because no other study task is planned on them.':''))+' This one is due on '+fmtD(pd)+'. Already '+(isPost(t)?'published':'finished')+' it? Then mark it done.','Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}}
  const pr=taskProgress(t);if(pr&&!pr.complete){confirmBox('Practice is not finished',`${pr.res}/${pr.n} items resolved${pr.quiz&&!pr.qd?', quiz pending':''}. Mark done anyway? (Practice stats stay accurate.)`,'Mark done',()=>{ui.justDone=t.id;setTaskDone(t,true,{manual:true});rerender()});return}
  ui.justDone=t.id;setTaskDone(t,true);rerender()}
 function taskRow(t,d,selected,select,from,pageDate){const done=doneIn(t,habitTarget(pageDate));const pr=taskProgress(t);const jd=done&&ui.justDone===t.id;
  const ck=h('button',{class:'check'+(done?' on':pr&&pr.res&&!done?' part':'')+(jd?' justdone':''),'aria-label':(done?'Undo: ':'Mark done: ')+t.t,'aria-pressed':String(done),onclick:e=>{e.stopPropagation();toggleTask(t,d,pageDate)}},ic('check','sm'));
  if(jd){for(let i=0;i<8;i++){const sp=h('i',{class:'spark'});sp.style.setProperty('--a',(i*45)+'deg');ck.appendChild(sp)}setTimeout(()=>{if(ui.justDone===t.id)ui.justDone=null},900)}
  const row=h('div',{class:'task'+(done?' done':'')+(jd?' justdone':''),role:'button',tabindex:'0','data-id':t.id,'aria-selected':String(!!selected),onclick:()=>select(t),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(t)}}},
-  ck,h('div',{},h('div',{class:'ttl',text:t.t}),h('div',{class:'meta'},from?h('span',{class:'chip plain daychip'},typeof from==='string'?from:'Day '+d.n):null,taskMeta(t),!from&&done&&!isDaily(t)&&doneDate(t)&&doneDate(t)!==(pageDate||d.date)?h('span',{class:'chip ok'},ic('check','sm'),'Done '+fmtD(doneDate(t))):null)),h('span',{class:'est'},ic(KIND_IC[t.kind]||'star','sm'),' ',t.est||fmtMin(t.min)));return row}
+  ck,h('div',{},h('div',{class:'ttl',text:t.t}),h('div',{class:'meta'},from?h('span',{class:'chip plain daychip'},typeof from==='string'?from:'Day '+dayNo(d)):null,taskMeta(t),!from&&done&&!isDaily(t)&&doneDate(t)&&doneDate(t)!==(pageDate||d.date)?h('span',{class:'chip ok'},ic('check','sm'),'Done '+fmtD(doneDate(t))):null)),h('span',{class:'est'},ic(KIND_IC[t.kind]||'star','sm'),' ',t.est||fmtMin(t.min)));return row}
 function taskGuide(g){return h('div',{class:'guide'},
  h('div',{class:'gsec'},h('div',{class:'glab',text:'What'}),h('p',{text:g.what}),g.items?h('ul',{},g.items.map(x=>h('li',{text:x}))):null),
  h('div',{class:'gsec'},h('div',{class:'glab',text:'Why'}),h('p',{text:g.why})),
@@ -1276,7 +1288,7 @@ function taskDetail(t,d,pageDate){if(!t)return h('p',{class:'muted',text:'Choose
   if(ui.focusAnswer){ui.focusAnswer=false;setTimeout(()=>ta.focus(),60)}}
  else{const note=h('textarea',{class:'input',id:'tnote',rows:'3',placeholder:'Notes (optional)',onchange:e=>{const n=Object.assign({},S.tasks[t.id]||{},{note:e.target.value,t:now()});S.tasks[t.id]=n;save();toast('Note saved')}});note.value=o.note||'';
    add(box,[h('div',{class:'field',style:{margin:'12px 0'}},h('label',{for:'tnote',text:'Notes'}),note)]);}
- add(box,[h('button',{class:'btn ghost sm',style:{marginBottom:'8px'},onclick:()=>feedbackForm('Day '+d.n+' · '+t.t.slice(0,80))},ic('bulb','sm'),'Problem or feedback on this task?')]);
+ add(box,[h('button',{class:'btn ghost sm',style:{marginBottom:'8px'},onclick:()=>feedbackForm('Day '+taskDay({t,d})+' · '+t.t.slice(0,80))},ic('bulb','sm'),'Problem or feedback on this task?')]);
  add(box,[h('div',{class:'row wrap'},h('button',{class:'btn '+(done?'':'primary'),onclick:()=>toggleTask(t,d,pageDate)},ic(done?'x':'check','sm'),done?'Undo done':'Mark done'),
   done&&o.done&&!t.daily?h('span',{class:'tiny muted',text:'Done '+fmtD(o.date||dayOf(o.done))+(o.auto?' (auto)':o.manual?' (manual)':'')}):null)]);
  return box}
@@ -1329,7 +1341,7 @@ function postMaterial(t,d){const win=postWindow(t,d);const lines=[];const learne
  const range=win.length?('Day '+dayNo(win[0])+' to Day '+dayNo(win[win.length-1])+' ('+fmtD(win[0].date)+' to '+fmtD(win[win.length-1].date)+')'):'';
  return{win,range,learned,built,proofs,logs,solved,tried,quizzes}}
 function postContextText(t,d){const m=postMaterial(t,d);const x=xpInfo(),st=streakInfo();
- return ['DA Journey post context','Post task: '+t.t+' (Day '+d.n+')','Period: '+m.range,'Overall: '+IX.study.filter(z=>dayStat(z).st==='done').length+'/'+IX.study.length+' days done, streak '+st.cur+', level '+x.L,
+ return ['DA Journey post context','Post task: '+t.t+' (Day '+taskDay({t,d})+')','Period: '+m.range,'Overall: '+IX.study.filter(z=>dayStat(z).st==='done').length+'/'+IX.study.length+' days done, streak '+st.cur+', level '+x.L,
   'Learned: '+(m.learned.join('; ')||'-'),'Built: '+(m.built.join('; ')||'-'),'Practice: '+m.solved+'/'+m.tried+' items solved'+(m.quizzes.length?'; quizzes '+m.quizzes.join(', '):''),
   'Proof links: '+(m.proofs.join('; ')||'-'),'My logs:',...(m.logs.length?m.logs:['-'])].join('\n')}
 function postKit(t,d){const m=postMaterial(t,d);const box=h('details',{class:'mini',open:true,style:{margin:'10px 0'}},h('summary',{text:'Post kit · '+m.range}));
@@ -1514,8 +1526,8 @@ function viewProject(id){const p=IX.project[id];if(!p)return h('p',{class:'empty
  if(p.out_of_scope)add(wrap,[h('div',{class:'card',style:{marginTop:'14px'}},h('h3',{text:'Out of scope'}),h('p',{style:{margin:0},text:p.out_of_scope}))]);
  for(const k of Object.keys(p))if(!['id','title','goal','data_options','questions','deliverables','scenario','data_title','data_notes','requirements','stages','done_when','check_numbers','out_of_scope','judged_on','review_points','questions_title','no_ship','folder','save_to','publish'].includes(k)){const v=p[k];add(wrap,[h('div',{class:'card'},h('h3',{text:k.replace(/_/g,' ')}),Array.isArray(v)?h('ul',{style:{paddingLeft:'20px',margin:0}},v.map(x=>h('li',{text:typeof x==='string'?x:JSON.stringify(x)}))):h('div',{class:'tpl',text:typeof v==='string'?v:JSON.stringify(v,null,2)}),typeof v==='string'&&v.length>80?h('button',{class:'btn sm',onclick:()=>copyText(v)},ic('copy','sm'),'Copy'):null)])}
  const url=h('input',{class:'input',type:'url',placeholder:'GitHub repo / dashboard link',value:pp.url||''});
- if(!p.no_ship)add(wrap,[h('div',{class:'card'},h('h3',{text:'Ship it'}),h('p',{class:'small muted',text:'After the upload described under Publish, paste the link of the project folder on GitHub here and mark it Shipped (+150 XP).'}),h('div',{class:'row wrap'},url,h('button',{class:'btn primary',onclick:()=>{const v=url.value.trim();if(!/^https?:\/\/\S+\.\S+/.test(v)){toast('Enter a valid link');return}setP({url:v,shipped:true});toast('Project shipped!')}},ic('check','sm'),'Mark shipped'),pp.shipped?h('button',{class:'btn ghost',onclick:()=>setP({shipped:false})},'Undo'):null))]);
- const tasks=Object.values(IX.task).filter(x=>x.t.ref_project===id);if(tasks.length)add(wrap,[h('div',{class:'card'},h('h3',{text:'Tasks for this project in the plan'}),h('p',{class:'small muted',text:'Planned time: about '+Math.round(tasks.reduce((s,x)=>s+(x.t.min||0),0)/60)+' hours'}),tasks.map(x=>h('div',{class:'checkrow'},h('span',{class:'check'+(tDone(x.t)?' on':''),'aria-hidden':'true'},ic('check','sm')),h('a',{href:'#/day/'+x.d.id,text:'Day '+x.d.n+': '+x.t.t}))))]);
+ if(!p.no_ship)add(wrap,[h('div',{class:'card'},h('h3',{text:'Ship it'}),h('p',{class:'small muted',text:'After the steps under Publish, paste the GitHub link of the project here (its own repo, or its folder in data-analyst-journey) and mark it Shipped (+150 XP).'}),h('div',{class:'row wrap'},url,h('button',{class:'btn primary',onclick:()=>{const v=url.value.trim();if(!/^https?:\/\/\S+\.\S+/.test(v)){toast('Enter a valid link');return}setP({url:v,shipped:true});toast('Project shipped!')}},ic('check','sm'),'Mark shipped'),pp.shipped?h('button',{class:'btn ghost',onclick:()=>setP({shipped:false})},'Undo'):null))]);
+ const tasks=Object.values(IX.task).filter(x=>x.t.ref_project===id);if(tasks.length)add(wrap,[h('div',{class:'card'},h('h3',{text:'Tasks for this project in the plan'}),h('p',{class:'small muted',text:'Planned time: about '+Math.round(tasks.reduce((s,x)=>s+(x.t.min||0),0)/60)+' hours'}),tasks.map(x=>h('div',{class:'checkrow'},h('span',{class:'check'+(tDone(x.t)?' on':''),'aria-hidden':'true'},ic('check','sm')),h('a',{href:'#/day/'+taskDay(x),text:'Day '+taskDay(x)+': '+x.t.t}))))]);
  return wrap}
 
 /* ---------- progress ---------- */
@@ -1557,25 +1569,22 @@ function viewKit(tab){tab=tab||ui.kitTab||'linkedin';ui.kitTab=tab;const k=C.kit
  add(wrap,[h('div',{class:'pagehead'},h('div',{},h('div',{class:'eyebrow',text:'Personal branding + job search'}),h('h1',{text:'Career kit'}),h('p',{text:'LinkedIn, resume, templates, application tracker and proof wall in one place.'})))]);
  add(wrap,[h('div',{class:'tabs',role:'tablist'},KITTABS.map(([a,l])=>h('button',{role:'tab','aria-selected':String(a===tab),onclick:()=>{location.hash='#/kit/'+a}},l)))]);
  const cnt=(p,n)=>Array.from({length:n},(_,i)=>S.kit.checks[p+i]&&S.kit.checks[p+i].v).filter(Boolean).length;
- if(tab==='linkedin'){const dr=k.linkedin_drafts||{};
-  add(wrap,[h('div',{class:'grid g2'},h('div',{class:'card'},h('div',{class:'row between'},h('h3',{style:{margin:0},text:'Profile checklist'}),h('span',{class:'est',text:cnt('li',k.linkedin.length)+'/'+k.linkedin.length})),checklist('li',k.linkedin),
-    h('h3',{style:{marginTop:'16px'},text:'Rhythm'}),h('ul',{style:{paddingLeft:'20px',margin:0}},(k.linkedin_rhythm||[]).map(x=>h('li',{text:x})))),
-   h('div',{class:'card'},h('h3',{text:'Drafts (edit before use)'}),dr.note?h('p',{class:'tiny muted',text:dr.note}):null,h('h4',{text:'Headlines'}),(dr.headlines||[]).map(x=>h('div',{class:'row top',style:{marginBottom:'8px'}},h('div',{class:'tpl',style:{flex:1,margin:0},text:x}),h('button',{class:'iconbtn','aria-label':'Copy headline',onclick:()=>copyText(x)},ic('copy')))),
-    h('h4',{style:{marginTop:'12px'},text:'About (storytelling)'}),h('div',{class:'tpl',text:dr.about||''}),h('button',{class:'btn sm',onclick:()=>copyText(dr.about||'')},ic('copy','sm'),'Copy About'),
-    h('h4',{style:{marginTop:'12px'},text:'Skills'}),h('div',{class:'row wrap'},(dr.skills||[]).map(x=>h('span',{class:'pill',text:x}))),
-    h('h4',{style:{marginTop:'12px'},text:'Featured plan'}),h('ul',{style:{paddingLeft:'20px',margin:0}},(dr.featured_plan||[]).map(x=>h('li',{text:x})))))])}
+ if(tab==='linkedin'){
+  add(wrap,[h('div',{class:'grid g2'},h('div',{class:'card'},h('div',{class:'row between'},h('h3',{style:{margin:0},text:'Profile checklist'}),h('span',{class:'est',text:cnt('li',k.linkedin.length)+'/'+k.linkedin.length})),checklist('li',k.linkedin)),
+   h('div',{class:'card'},h('h3',{text:'Rhythm'}),h('ul',{style:{paddingLeft:'20px',margin:0}},(k.linkedin_rhythm||[]).map(x=>h('li',{text:x}))),
+    h('h3',{style:{marginTop:'16px'},text:'Profile text'}),h('p',{class:'small muted',style:{margin:0},text:'Headline, About and project texts are not kept in this app. Ask Claude in chat when they need an update.'})))])}
  else if(tab==='resume')add(wrap,[h('div',{class:'card'},h('div',{class:'row between'},h('h3',{style:{margin:0},text:'Resume checklist'}),h('span',{class:'est',text:cnt('rs',k.resume.length)+'/'+k.resume.length})),checklist('rs',k.resume),h('p',{class:'tiny muted',style:{marginTop:'10px'},text:k.source||''}))]);
  else if(tab==='templates')add(wrap,[h('div',{class:'grid g2'},k.templates.map(tp=>h('div',{class:'card'},h('h3',{text:tp.title}),h('div',{class:'tpl',text:tp.body}),h('button',{class:'btn sm',onclick:()=>copyText(tp.body)},ic('copy','sm'),'Copy'))))]);
  else if(tab==='tracker')add(wrap,[trackerView()]);
  else{const items=[];for(const id in S.tasks){const o=S.tasks[id],x=IX.task[id];if(o.proof&&x&&x.t.proof)items.push({o,x})}for(const id in S.kit.proj){const p=S.kit.proj[id];if(p.url&&IX.project[id])items.push({proj:IX.project[id],url:p.url})}
   add(wrap,[items.length?h('div',{class:'reslist'},items.map(it=>it.proj?h('a',{class:'res',href:it.url,target:'_blank',rel:'noopener'},chip('projects'),h('div',{style:{flex:1,minWidth:0}},h('div',{text:it.proj.title}),h('div',{class:'sub',text:it.url})),ic('ext','sm')):
-   h('a',{class:'res',href:it.o.proof,target:'_blank',rel:'noopener'},chip(it.x.t.comp),h('div',{style:{flex:1,minWidth:0}},h('div',{text:it.x.t.t}),h('div',{class:'sub',text:'Day '+it.x.d.n+' · '+it.o.proof})),ic('ext','sm')))):h('div',{class:'card empty'},'No proof links yet. Links you add to GitHub/LinkedIn tasks show up here.')])}
+   h('a',{class:'res',href:it.o.proof,target:'_blank',rel:'noopener'},chip(it.x.t.comp),h('div',{style:{flex:1,minWidth:0}},h('div',{text:it.x.t.t}),h('div',{class:'sub',text:'Day '+taskDay(it.x)+' · '+it.o.proof})),ic('ext','sm')))):h('div',{class:'card empty'},'No proof links yet. Links you add to GitHub/LinkedIn tasks show up here.')])}
  return wrap}
 const APPST=['target','applied','screen','interview','offer','rejected'];
 function trackerView(){const box=h('div',{});const apps=Object.entries(S.kit.apps).filter(([,a])=>!a.del).sort((a,b)=>(b[1].applied||'').localeCompare(a[1].applied||''));
  const counts=APPST.map(s=>[s,apps.filter(([,a])=>a.status===s).length]);
  add(box,[h('div',{class:'row between wrap',style:{marginBottom:'14px'}},h('div',{class:'row wrap'},h('span',{class:'pill',text:apps.length+' total'}),counts.map(([s,n])=>h('span',{class:'pill',text:s+': '+n}))),h('button',{class:'btn primary',onclick:()=>appForm()},ic('plus','sm'),'Add application'))]);
- if(!apps.length){add(box,[h('div',{class:'card empty'},h('p',{text:(()=>{computeSchedule();const ak=IX.study.find(d=>d.tasks.some(x=>x.kind==='apply'));return ak?'Applications start on '+fmtD(ak.date)+' (Day '+ak.n+') in the plan. You can use the tracker any time.':'You can use the tracker any time.'})()}))]);return box}
+ if(!apps.length){add(box,[h('div',{class:'card empty'},h('p',{text:(()=>{computeSchedule();const ak=IX.study.find(d=>d.tasks.some(x=>x.kind==='apply'));return ak?'Applications start on '+fmtD(ak.date)+' (Day '+dayNo(ak)+') in the plan. You can use the tracker any time.':'You can use the tracker any time.'})()}))]);return box}
  add(box,[h('div',{class:'tblwrap',style:{maxHeight:'none'}},h('table',{class:'tbl'},h('thead',{},h('tr',{},['Company','Role','Source','Applied','Status','Next step',''].map(x=>h('th',{text:x})))),
   h('tbody',{},apps.map(([id,a])=>h('tr',{},h('td',{},a.link?h('a',{href:a.link,target:'_blank',rel:'noopener',text:a.company||'(no name)'}):a.company||''),h('td',{text:a.role||''}),h('td',{text:a.source||''}),h('td',{text:a.applied?fmtD(a.applied):''}),
    h('td',{},h('span',{class:'chip '+(a.status==='offer'?'ok':a.status==='rejected'?'bad':a.status==='interview'||a.status==='screen'?'warn':'plain'),text:a.status||''})),h('td',{text:a.next?fmtD(a.next):''}),
