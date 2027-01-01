@@ -49,4 +49,4 @@ The roadmap links to lessons by CodeWithHarry, Satish Dhawale, Luke Barousse, co
 - LinkedIn: [linkedin.com/in/gupta-prem](https://www.linkedin.com/in/gupta-prem/)
 - Email: [premgupta1519@gmail.com](mailto:premgupta1519@gmail.com)
 
-Version: v2027.01.01-1
+Version: v2027.01.01-2

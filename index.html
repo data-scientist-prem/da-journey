@@ -84,9 +84,13 @@ svg.i.sm{width:15px;height:15px}svg.i.lg{width:22px;height:22px}svg.i.xl{width:6
 .grid>.card,.stack>.card,.grid>a.card{margin-top:0}
 .pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
 .pagehead p{color:var(--muted);margin:0}
+.dayhead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.daynav{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.daynav .daybtn{width:104px;font-variant-numeric:tabular-nums}
+@media (max-width:900px){.dayhead{grid-template-columns:minmax(0,1fr)}.daynav{order:-1}}
 .eyebrow{font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .muted{color:var(--muted)}.small{font-size:.85rem}.tiny{font-size:.76rem}.bold{font-weight:700}
-.row{display:flex;align-items:center;gap:10px}.row.wrap{flex-wrap:wrap}.row.between{justify-content:space-between}.row.top{align-items:flex-start}
+.row{display:flex;align-items:center;gap:10px}.row.wrap{flex-wrap:wrap;max-width:none;margin:0}.row.between{justify-content:space-between}.row.top{align-items:flex-start}
 .stack{display:flex;flex-direction:column;gap:10px}
 .grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -424,7 +428,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2027.01.01-1';
+const APP_VER='2027.01.01-2';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -523,7 +527,7 @@ let flmN=0;
 function flame(size,dim,frozen){const id='fg'+(++flmN);const w=document.createElement('span');w.className='flm'+(frozen?' frozen':dim?' dim':'');w.setAttribute('aria-hidden','true');
  w.innerHTML=`<svg viewBox="0 0 24 24" width="${size||20}" height="${size||20}"><defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${frozen?'#0369a1':'#dc2626'}"/><stop offset=".55" stop-color="${frozen?'#0ea5e9':'#ea580c'}"/><stop offset="1" stop-color="${frozen?'#bae6fd':'#f59e0b'}"/></linearGradient></defs><path class="fo" fill="url(#${id})" d="M12 1.8c.9 3.4 5.6 5.6 5.6 11a5.6 5.6 0 0 1-11.2 0c0-2.3 1.1-4 2.3-5.1.4 1.7 1.4 2.8 2.6 2.8-.4-3 .1-6.2.7-8.7z"/><path class="fi" fill="#fde68a" d="M12 21.2a2.9 2.9 0 0 1-2.9-2.9c0-1.6 1.2-2.6 2-3.8.3 1 .9 1.6 1.6 1.6-.1-.9.2-2 .6-2.7 1 1.2 1.6 2.7 1.6 4.4a2.9 2.9 0 0 1-2.9 3.4z"/></svg>`;return w}
 function freezeTag(n){return freezeSlots(n,true)}
-function spareChip(n){return n>0?h('span',{class:'spare',title:'Spare day: you finished a whole day ahead. It is used only when a day is taken off or skipped, and then it keeps your streak safe without using a freeze. A new day starting does not use it. The lead is counted in whole days finished, so a day that ends with less than a whole day done also shortens it.'},plural(n,'spare day')):null}
+function spareChip(n){return n>0?h('span',{class:'spare',title:'Spare day: you finished a whole day ahead. It is used only when a day is taken off, skipped or ends under 90 min, and then it keeps your streak safe without using a freeze. The plan also moves by one day, so the work does not pile up. A new day starting does not use it. The lead is counted in whole days finished, so a day that ends with less than a whole day done also shortens it.'},plural(n,'spare day')):null}
 const ICE='<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ice" d="M7 3h7l5 5-2 11-5 3-5-3-2-9z"/><path class="ice2" d="M9 9a3 3 0 0 0 6 0c0 2-1.2 4.5-3 6-1.8-1.5-3-4-3-6z"/><path class="ice3" d="M8 5l2 0M17 9l1 1"/></svg>';
 // three freeze slots: filled ice for each ready freeze, a dashed empty shell for the rest
 function freezeSlots(n,small){const w=h('span',{class:'fslots'+(small?' sm':''),title:n+' of 3 streak freezes ready','aria-label':n+' of 3 streak freezes ready'});
@@ -574,10 +578,10 @@ let newsBusy=false;function showStreakNews(){if(newsBusy||!C||!unlocked)return;i
  Sfx.play(e.type==='break'?'sbreak':e.type==='cover'?'streak':'freeze');
  modal(close=>{const done=()=>{markStreakEvent(e);close();newsBusy=false;rerender();setTimeout(showStreakNews,350)};
   const icon=e.type==='earned'?h('div',{class:'newsicon ice popin'},freezeSlots(Math.min(3,e.n))):e.type==='used'?h('div',{class:'newsicon popin'},flame(72,false,true)):e.type==='cover'?h('div',{class:'newsicon popin'},flame(72,false,false)):h('div',{class:'newsicon broken popin'},flame(72,true));
-  const why=e.off?'day off':'no study';
+  const ss=SCHED.slots.find(z=>z.date===e.date&&z.short),why=e.off?'day off':ss?fmtMin(ss.min)+', under '+COUNT_MIN+' min':'no study';
   const title=e.type==='earned'?'Streak freeze earned!':e.type==='used'?'Streak freeze used':e.type==='cover'?'Streak safe':'Streak broken';
   const txt=e.type==='earned'?'All study days of the week ending '+fmtD(e.date)+' counted. You now have '+e.n+' of 3 freezes. A freeze covers one day off or missed day.'
-   :e.type==='cover'?fmtD(e.date)+' ('+why+') was covered by a spare day, so your '+e.len+'-day streak is safe. Nothing was lost.'
+   :e.type==='cover'?fmtD(e.date)+' ('+why+') was covered by a spare day, so your '+e.len+'-day streak is safe. The plan moved by one day too, so nothing piles up.'
    :e.type==='used'?fmtD(e.date)+' ('+why+') used 1 streak freeze, so your '+e.len+'-day streak is safe. '+si.freezes+' of 3 freezes left. The flame stays frozen until you study 90+ min again.'
    :fmtD(e.date)+' ('+why+') had no streak freeze ready, so your '+e.len+'-day streak ended. Start a new one today. Every Mon-Sat week with all study days counted earns a freeze (max 3).';
   return h('div',{class:'newsdlg'},icon,h('h2',{text:title}),h('p',{class:'muted',text:txt}),(e.type==='used'||e.type==='break')?h('div',{class:'row',style:{justifyContent:'center',gap:'6px',margin:'4px 0 12px'}},freezeSlots(si.freezes),h('span',{class:'tiny',text:si.freezes+' of 3'})):null,
@@ -665,11 +669,12 @@ function setHabit(t,dt,v){const x0=xpInfo().xp;S.cmt=S.cmt||{};S.cmt[dt]={done:!
  save();computeSchedule();if(v){Sfx.play('tick');floatXP(xpInfo().xp-x0)}checkLevelUp()}
 // A finished habit is worth the minutes (and XP) of its task. One credit per habit and date: the habit task of that date's day, else of the
 // first day finished early on that date (rest days). A date never counts twice, however many days were finished on it (Prem, 6 Dec 2026).
+const creditTask=(is,g0,dt)=>{let task=g0&&g0.tasks.find(is);
+ if(!task)for(const g of IX.study){if(g===g0||!realDone(g)||lastDoneDate(g)!==dt)continue;task=g.tasks.find(is);if(task)break}return task||null};
 function habitCredits(){if(!SCHED.slots.length)computeSchedule();const out=[],seen=new Set();
  for(const kind of['log','comment']){const is=t=>kind==='log'?t.kind==='log':t.daily==='comment';const done=dt=>kind==='log'?logDone(dt):cmtDone(dt);
   for(const sl of SCHED.slots){if(sl.kind==='future'||!done(sl.date)||seen.has(kind+sl.date))continue;
-   let task=sl.g&&sl.g.tasks.find(is);
-   if(!task)for(const g of IX.study){if(g===sl.g||!realDone(g)||lastDoneDate(g)!==sl.date)continue;task=g.tasks.find(is);if(task)break}
+   const task=creditTask(is,sl.g,sl.date);
    if(task){seen.add(kind+sl.date);out.push({kind,date:sl.date,t:task})}}}
  return out}
 const habitXP=t=>(t.must?t.min:Math.round(t.min*1.2))+(t.kind==='log'?10:0);
@@ -734,7 +739,13 @@ function lastDoneDate(d){let l='';realMust(d).forEach(x=>{const dd=doneDate(x);i
  - tasks of later groups ticked today leave their future day and show on today's page under "Done ahead";
  - a later group finished completely today drops out of the future list, so every later day moves up one number (the total goes down);
  - a day off or a missed date is not a day. After a day off (with or without some work), the same group continues, so pending work shifts by one day;
+ - SHORT DAY (Prem, 1 Jan 2027): a past date that did not count for the streak (under COUNT_MIN minutes and no whole day finished) does not use up a plan day either:
+   the same group continues on the next study day, exactly like a day off. Before this, 1 small task moved the plan on and its leftovers landed on top of the next
+   day (15 Dec and 29 Dec: a spare day saved the streak, but the load was not moved), while a date with no task at all did shift the plan.
+   A date that counted still moves on, and its leftovers show as 'Pending from earlier days'. Test: build/shortdaytest.py;
  - the daily log is one per date. */
+const COUNT_MIN=90; // minutes of finished tasks that make a date count: the streak (streakInfo) and the plan (computeSchedule) share it
+const countsDay=r=>!!(r&&(r.min>=COUNT_MIN||r.daysDone>0));
 let SCHED={today:'',slots:[],todaySlot:null,end:'',projEnd:'',groupSlot:{}};
 function computeSchedule(){const t=todayISO(),G=IX.study;
  const by={};G.forEach((g,i)=>{g._i=i;let cd='';for(const x of g.tasks){const dd=doneDate(x);if(dd)(by[dd]=by[dd]||[]).push(x);if(x.must&&isContent(x)){if(!dd)cd=null;else if(cd!==null&&dd>cd)cd=dd}}g._cd=cd||null;
@@ -745,14 +756,20 @@ function computeSchedule(){const t=todayISO(),G=IX.study;
  // work on a rest day (Sunday) or a fixed off day is a bonus, not a day (Prem, 26 Nov): the next day just gets lighter
  const past=Object.keys(by).filter(dt=>dt<t&&worked(dt)&&!isBonusDate(dt)).sort();
  const slots=[];let s=firstInc(0,past.length?addDays(past[0],-1):addDays(t,-1));
- for(const D of past){slots.push({n:slots.length+1,date:D,kind:'past',g:G[s]||null,gi:s,off:isUserOff(D)});s=isUserOff(D)?firstInc(s,D):firstInc(s+1,D)}
+ // same minutes as activity(), worked out here because activity() itself needs the finished schedule
+ const dayWork=(D,g)=>{let min=0;for(const x of by[D]||[])if(!isDaily(x))min+=x.min;
+  for(const [is,done] of [[x=>x.kind==='log',logDone],[x=>x.daily==='comment',cmtDone]]){const x=done(D)&&creditTask(is,g,D);if(x)min+=x.min}
+  return{min,daysDone:G.filter(x=>x._cd===D).length}};
+ for(const D of past){const g=G[s]||null,off=isUserOff(D),w=dayWork(D,g),short=!off&&!countsDay(w);
+  slots.push({n:slots.length+1,date:D,kind:'past',g,gi:s,off,short,min:w.min});s=off||short?firstInc(s,D):firstInc(s+1,D)}
  let todaySlot=null;const tOff=isUserOff(t);
  if((worked(t)&&!isBonusDate(t))||!isOffDate(t)){todaySlot={n:slots.length+1,date:t,kind:'today',g:G[s]||null,gi:s,off:tOff};slots.push(todaySlot)}
  const ns=todaySlot?(tOff?firstInc(s,t):firstInc(s+1,t)):s;
  let dt=todaySlot?addDays(t,1):t;
  for(let i=ns;i<G.length;i++){if(doneBy(G[i],t))continue;dt=nextStudyDate(dt);slots.push({n:slots.length+1,date:dt,kind:'future',g:G[i],gi:i});dt=addDays(dt,1)}
  // which day each group is shown on (for labels and older code that reads d.date / d.sched)
- const gsl={};for(const sl of slots)if(sl.g&&!gsl[sl.g.id])gsl[sl.g.id]=sl;
+ // a group can sit on two slots (a day off or a short day, then the day it continues on): the later one is where its open work is
+ const gsl={};for(const sl of slots)if(sl.g)gsl[sl.g.id]=sl;
  for(const g of G){if(doneBy(g,t)){g.sched='done';g.date=g._cd==='0000-00-00'?(g.base):g._cd;const sl=slots.find(x=>x.date===g.date&&x.kind!=='future');if(sl)gsl[g.id]=sl}
   else{g.sched='pending';const sl=(todaySlot&&g._i<todaySlot.gi)?todaySlot:gsl[g.id];if(sl){gsl[g.id]=sl;g.date=sl.date}else g.date=g.base}}
  const end=slots.length?slots[slots.length-1].date:t;
@@ -812,6 +829,8 @@ function pace(){computeSchedule();const cur=currentDay();const t=todayISO();cons
  return{cur,planned:pl,behind,ahead,diff:ahead-behind,target:tg,projected:pf}}
 function projectedFinish(){computeSchedule();return currentDay()?SCHED.projEnd:todayISO()}
 // days with no study and no day off since the last active day (the plan already moved; the streak may use a freeze)
+// the last worked date, when it was a short day and the same work continues today (or on the next study day): its slot, else null
+function shortSince(){const ps=SCHED.slots.filter(x=>x.kind==='past'),l=ps[ps.length-1],n=SCHED.todaySlot;return l&&l.short&&n&&n.gi===l.gi?l:null}
 function missedSince(){const a=activity();const t=todayISO();const ds=Object.keys(a).filter(x=>x<t).sort();if(!ds.length)return[];
  const out=[];for(let x=addDays(ds[ds.length-1],1);x<t;x=addDays(x,1))if(!isOffDate(x)&&!isWorkDate(x))out.push(x);return out}
 function setDayOff(dt,on,reason){S.off=S.off||{};S.off[dt]={on:!!on,t:now(),reason:reason||''};save()}
@@ -855,7 +874,7 @@ const restDates=()=>({has:dt=>isOffDate(dt)});
 const STARTER_FREEZES=1,MAX_SPARE=2;
 // whole days finished, by the date their last must task (daily log not needed) was done: same meaning as 'day complete' everywhere else
 function finishedDays(){const f={};IX.study.forEach(g=>{if(g.type!=='study')return;const m=realMust(g);if(!m.length||!m.every(tDone))return;let last='';m.forEach(x=>{const dd=doneDate(x);if(dd&&dd>last)last=dd});if(last)f[last]=(f[last]||0)+1});return f}
-function streakInfo(){const a=activity();const fin=finishedDays();const t=todayISO();const counts=x=>!!(a[x]&&(a[x].min>=90||a[x].daysDone>0));
+function streakInfo(){const a=activity();const fin=finishedDays();const t=todayISO();const counts=x=>countsDay(a[x]);
  const st=C.meta.start;const ds=Object.keys(a).sort();let d=ds.length&&ds[0]<st?ds[0]:st;
  let cur=0,best=0,fr=STARTER_FREEZES,used=[],breaks=[],earned=[],covered=[],weekOK=true,frozen=null,L=0;let coverToday=false,pending=0;
  while(d<=t){const dow=parseISO(d).getDay();if(dow===1)weekOK=true;const neutral=(isRestDow(d)||isFixedOff(d))&&!isUserOff(d);const judge=d<t||isUserOff(d);
@@ -1137,6 +1156,11 @@ const nextFutureSlot=()=>SCHED.slots.find(x=>x.kind==='future')||null;
 function fromLabel(x){const g=IX.task[x.id].d,T=SCHED.todaySlot;const ps=SCHED.slots.find(s=>s.kind==='past'&&s.gi===g._i);
  if(T&&g._i<T.gi)return ps?'From Day '+ps.n:'Earlier day';const sl=SCHED.groupSlot[g.id];
  if(sl&&sl.kind==='future')return'From Day '+sl.n;return realDone(g)?'Day finished early':'Later day'}
+// Previous / next day: both buttons always sit at the same place with the same size on every day page (Prem, 1 Jan 2027). They are always drawn,
+// disabled at either end of the plan; anything of changing width (the day off button) goes to their left. Test: build/navtest.py.
+function dayNav(prev,next,extra){const btn=(x,label,left)=>{const kids=left?[ic('left','sm'),x?'Day '+x.n:'Day']:[x?'Day '+x.n:'Day',ic('right','sm')];
+  return x?h('a',{class:'btn sm daybtn',href:x.kind==='today'?'#/today':'#/day/'+x.n,'aria-label':label},...kids):h('button',{class:'btn sm daybtn',disabled:true,'aria-label':label},...kids)};
+ return h('div',{class:'daynav'},extra||null,btn(prev,'Previous day',true),btn(next,'Next day',false))}
 function viewDay(sl){const t=todayISO();
  if(sl&&sl.kind==='none')return h('div',{class:'card'},h('h2',{text:'This day is not in the plan any more'}),h('p',{class:'muted',text:'Days move as you work ahead or take days off.'}),h('a',{class:'btn primary',href:'#/plan'},'Open the plan'));
  if(!sl){sl=SCHED.todaySlot;if(!sl){if(!currentDay())return h('div',{class:'card donecard'},h('div',{class:'big'},ic('trophy','lg')),h('h1',{text:'All days complete!'}),h('p',{class:'muted',text:'Journey complete. Focus on applications and interviews; keep using the Career kit tracker.'}));return offDayView(t)}}
@@ -1145,11 +1169,11 @@ function viewDay(sl){const t=todayISO();
  const wrap=h('div',{class:'wrap'});const prev=slotByN(sl.n-1),next=slotByN(sl.n+1);const K='s'+sl.n;
  let paceLine=slotPace(sl);if(isToday&&p.diff<0)paceLine+=' · '+plural(-p.diff,'day')+' behind the target';else if(isToday&&p.diff>0)paceLine+=' · '+plural(p.diff,'day')+' ahead of the target';
  const offBtn=isToday&&isWorkDate(t)?h('button',{class:'btn sm ghost offbtn',onclick:()=>confirmBox('Back to rest day?','Tasks you already finished stay done and count as bonus work. The rest of this day goes back to the plan. Your daily log and comment stay saved but earn no XP on a rest day.','Back to rest day',()=>{setWork(t,false);toast('Back to rest day.');rerender()})},ic('coffee','sm'),'Back to rest day'):isToday?h('button',{class:'btn sm ghost offbtn',onclick:()=>dayOffDialog(t,sl)},ic('coffee','sm'),'Take today off'):isFut?h('button',{class:'btn sm ghost offbtn',onclick:()=>dayOffDialog(sl.date,sl)},ic('coffee','sm'),'Day off on '+fmtD(sl.date)):null;
- const hrefOf=x=>x.kind==='today'?'#/today':'#/day/'+x.n;
- add(wrap,[h('div',{class:'pagehead'},h('div',{},h('div',{class:'eyebrow',text:(isToday?'Today · ':'')+(g?blockOf(g).title+' · ':'')+'Day '+sl.n+' of '+total}),h('h1',{text:g?g.title:'All planned content done'}),h('p',{text:paceLine})),
-  h('div',{class:'row wrap'},offBtn,prev?h('a',{class:'btn sm',href:hrefOf(prev),'aria-label':'Previous day'},ic('left','sm'),'Day '+prev.n):null,next?h('a',{class:'btn sm',href:hrefOf(next),'aria-label':'Next day'},'Day '+next.n,ic('right','sm')):null))]);
+ add(wrap,[h('div',{class:'pagehead dayhead'},h('div',{},h('div',{class:'eyebrow',text:(isToday?'Today · ':'')+(g?blockOf(g).title+' · ':'')+'Day '+sl.n+' of '+total}),h('h1',{text:g?g.title:'All planned content done'}),h('p',{text:paceLine})),
+  dayNav(prev,next,offBtn))]);
  if(isToday){const ms=missedSince();if(ms.length&&!ui.missedHide)add(wrap,[h('div',{class:'note amber slidein',style:{marginBottom:'14px'}},ic('cal','sm'),' No study on '+ms.map(fmtD).join(', ')+' and no day off taken, so the plan moved forward by '+plural(ms.length,'day')+'. Were you unwell or busy? Mark it as a day off to record the reason. ',
   h('span',{class:'row wrap',style:{gap:'6px',marginTop:'6px'}},ms.filter(x=>x>=addDays(t,-2)).map(x=>h('button',{class:'btn sm ghost offbtn',onclick:()=>dayOffDialog(x,null)},ic('coffee','sm'),'Mark '+fmtD(x)+' as day off')),h('button',{class:'linkbtn',onclick:()=>{ui.missedHide=true;rerender()}},'OK')))])}
+ if(isToday&&!ui.shortHide){const sh=shortSince();if(sh)add(wrap,[h('div',{class:'note small shortnote',style:{marginBottom:'14px'}},ic('cal','sm'),' '+fmtD(sh.date)+' ended with '+fmtMin(sh.min)+' of finished tasks (under '+COUNT_MIN+' min), so the plan moved by one day: today continues the same work and nothing extra is added on top. ',h('button',{class:'linkbtn',onclick:()=>{ui.shortHide=true;rerender()}},'OK'))])}
  if(isToday&&isWorkDate(t))add(wrap,[h('div',{class:'note',style:{marginBottom:'14px'}},'Rest day, studying anyway. This is a normal study day: finish the must tasks and the plan moves up by one day. Under 90 min it does not affect your streak; 90+ min adds to it.')]);
  if(isFut&&!SCHED.todaySlot)add(wrap,[h('div',{class:'note',style:{marginBottom:'14px'}},'Today is a rest day. A task you tick here counts as bonus work: it is done, and this day gets lighter. Finish all of this day\'s must tasks and the plan moves up by one day.')]);
  else if(isFut)add(wrap,[h('div',{class:'note',style:{marginBottom:'14px'}},'Scheduled for '+fmtD(sl.date)+'. A task you tick here is done today: it leaves this day and shows on Day '+(SCHED.todaySlot?SCHED.todaySlot.n:'')+' (today) under "Done ahead". Finish all of this day\'s must tasks today and the whole day moves into today, so every later day moves up one number. ',SCHED.todaySlot?h('a',{href:'#/today'},'Go to Today'):null)]);
@@ -1157,7 +1181,7 @@ function viewDay(sl){const t=todayISO();
  const tm=mustL.reduce((a,x)=>a+x.min,0),dm=dn.reduce((a,x)=>a+x.min,0);const pct=isPast?1:(tm?dm/tm:0);const complete=isToday&&todayComplete();
  const st2=streakInfo(),x=xpInfo();
  const head=isPast?plural(st.carry.concat(st.main,st.ahead).filter(z=>tDone(z)&&!isDaily(z)).length,'task')+' done on this day':isFut?plural(mustL.length,'must task')+' scheduled':complete?'Day complete':dn.length+' of '+mustL.length+' must tasks done';
- const sub=isPast?(st.movedOut?plural(st.movedOut,'unfinished task')+' moved to later days.':'Everything planned for this day was finished.')+(backfillOpen(sl.date)?dailyLeftText(st.main,sl.date):''):isFut?'~'+fmtMin(tm)+' of must work'+(st.earlierDone?' · '+plural(st.earlierDone,'task')+' already done ahead':''):complete?'Great. Stretch tasks are optional.':'~'+fmtMin(tm-dm)+' of must tasks left';
+ const sub=isPast?(sl.short?fmtMin(sl.min)+' finished, under '+COUNT_MIN+' min, so this date did not use up a plan day. '+(st.movedOut?plural(st.movedOut,'unfinished task')+' continued on the next study day.':''):st.movedOut?plural(st.movedOut,'unfinished task')+' moved to later days.':'Everything planned for this day was finished.')+(backfillOpen(sl.date)?dailyLeftText(st.main,sl.date):''):isFut?'~'+fmtMin(tm)+' of must work'+(st.earlierDone?' · '+plural(st.earlierDone,'task')+' already done ahead':''):complete?'Great. Stretch tasks are optional.':'~'+fmtMin(tm-dm)+' of must tasks left';
  add(wrap,[h('section',{class:'card hero','aria-label':'Day progress'},h('div',{class:'ring'+(pct>=1?' full':'')},ringSVG(pct,0,(ui.ring=ui.ring||{})[K]),(()=>{ui.ring[K]=pct;return null})(),h('div',{class:'lbl'},h('b',{text:Math.round(pct*100)+'%'}),h('span',{text:isPast?'worked':'must done'}))),
   h('div',{},h('h2',{style:{marginBottom:'6px'},text:head}),h('p',{class:'muted',style:{margin:0}},sub)),
   h('div',{class:'stats-mini'},h('div',{class:'streak'+(st2.frozen?' frozen':'')},flame(32,!st2.todayCounts,!!st2.frozen),h('div',{},h('div',{class:'row',style:{gap:'8px'}},'Streak: '+plural(st2.cur,'day')+(st2.frozen?' · frozen':'')),h('div',{class:'tiny',style:{fontWeight:500},text:st2.todayCounts?'Today counts':st2.coverToday?'Day off today: covered by a spare day. Streak safe.':st2.frozen?'A freeze saved it. Study 90+ min today to continue.':'90+ min of must tasks today extends your streak'}),h('div',{class:'row',style:{gap:'6px',marginTop:'6px'}},freezeSlots(st2.freezes),h('span',{class:'tiny',style:{fontWeight:600},text:st2.freezes+' of 3 freezes'}),spareChip(st2.spare)))),
@@ -1198,7 +1222,8 @@ function doneOn(dt){const out=[];IX.study.forEach(d=>d.tasks.forEach(t=>{if(!isD
 function restDayView(d){return offDayView(d.date)}
 function offDayView(dt){const inf=offInfo(dt)||{kind:'rest',title:'No study scheduled',note:''};const nf=nextFutureSlot();const nx=nf?Object.assign({},nf.g,{n:nf.n,date:nf.date,id:nf.n}):null;const t=todayISO();
  // rest page = the rest card only (Prem, 6 Dec 2026). Studying on a rest day is a mode switch: Work anyway turns the date into a normal study day.
- return h('div',{class:'wrap'},h('div',{class:'pagehead'},h('div',{},h('div',{class:'eyebrow',text:(dt===t?'Today · ':'')+fmtD(dt)}),h('h1',{text:inf.title}),h('p',{text:inf.note}))),
+ return h('div',{class:'wrap'},h('div',{class:'pagehead dayhead'},h('div',{},h('div',{class:'eyebrow',text:(dt===t?'Today · ':'')+fmtD(dt)}),h('h1',{text:inf.title}),h('p',{text:inf.note})),
+   dayNav(SCHED.slots.filter(x=>x.date<dt).pop(),SCHED.slots.find(x=>x.date>dt))),
   h('div',{class:'card donecard offcard popin'},h('div',{class:'big officon'},ic('coffee','lg'),h('span',{class:'steam'},h('i'),h('i'),h('i'))),
    h('h2',{text:inf.kind==='user'?'Enjoy the break':inf.kind==='fixed'?'No DA tasks today':'Rest day'}),
    h('p',{class:'muted',text:offStreakText(dt,inf)+(nx?' Next: Day '+nx.n+' · '+nx.title+' on '+fmtD(nx.date)+'.':'')}),
