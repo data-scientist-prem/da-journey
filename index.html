@@ -200,9 +200,8 @@ pre.code{background:var(--surface2);border:1px solid var(--border);border-radius
 .setcard{display:flex;flex-direction:column;gap:8px;text-decoration:none;color:var(--text)}
 .setcard:hover{border-color:var(--border2)}
 .ws{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
-@media (max-width:900px){.ws{grid-template-columns:1fr}}
+@media (max-width:900px){.ws{grid-template-columns:minmax(0,1fr)}}
 .rail{display:flex;flex-direction:column;gap:4px;max-height:calc(100dvh - 160px);overflow:auto}
-@media (max-width:900px){.rail{flex-direction:row;overflow-x:auto;max-height:none;align-items:center}.rail>div{display:none}}
 .rail button{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid transparent;background:transparent;border-radius:10px;padding:8px 10px;cursor:pointer;font-weight:600;font-size:.86rem;color:var(--muted);min-height:40px;flex:none}
 .rail button:hover{background:var(--surface2)}
 .rail button[aria-current="true"]{background:var(--surface);border-color:var(--border);color:var(--text);box-shadow:var(--shadow1)}
@@ -421,6 +420,99 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 
 .spare{display:inline-flex;align-items:center;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--primary-soft);color:var(--primary-text);margin-left:6px;white-space:nowrap}
 
+/* SQL tables panel (2 Jan 2027) */
+.dbp{border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:0 0 12px;background:var(--surface)}
+.dbp p{margin:8px 0 0}
+.dbname{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.9rem}
+.dbname code{font-family:var(--mono);font-weight:600}
+.dbp .chip.pick{font-size:.8rem;padding:6px 12px;min-height:32px;color:var(--text)}
+.dbp .chip.pick.on{color:var(--primary-text)}
+.dbtabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.dbtabs .chip{font-family:var(--mono)}
+.dbp .tblwrap{margin-top:8px;width:fit-content;max-width:100%}
+table.dbt th{color:var(--text);white-space:nowrap}
+table.dbt td{white-space:nowrap}
+table.tbl.dbt{width:auto}
+table.tbl.dbt th,table.tbl.dbt td{padding-right:22px}
+table.dbt th code{font-family:var(--mono);font-size:.84rem}
+table.dbt th span{display:block;font-weight:500;font-size:.74rem;color:var(--muted)}
+table.dbt th .key{color:var(--primary-text)}
+table.tbl.dbt .num{text-align:right;font-variant-numeric:tabular-nums}
+.relwrap{overflow-x:auto;margin-top:12px}
+.relmap{display:block;width:100%;max-width:760px;min-width:520px}
+.relmap .rb{fill:var(--surface2);stroke:var(--border2)}
+.relmap .rl{fill:none;stroke:var(--primary);stroke-width:1.6}
+.relmap .rt{font:700 14px var(--mono);fill:var(--text)}
+.relmap .rc{font:500 13px var(--mono);fill:var(--text)}
+.relmap .rk{font:700 12px var(--font);fill:var(--primary-text)}
+.rellist{margin:10px 0 0;padding-left:18px;font-size:.84rem}
+.rellist code{font-family:var(--mono);font-size:.82rem}
+.hintbox{display:grid;gap:8px}
+.hintbox:not(:empty){margin-bottom:10px}
+.hintrow{display:flex;gap:8px;align-items:flex-start;margin:0}
+.btn[aria-disabled="true"]{opacity:.6;cursor:default}
+
+/* problem page (2 Jan 2027, Prem: more visual). Question and tables left, query window right, so nothing needs scrolling. The one bold element is the dark query window. */
+:root{--ed-bg:#10231D;--ed-bar:#0B1A15;--ed-line:#21392F;--ed-text:#E6F2EC;--ed-dim:#8FA99D;--hk:#5EE3B0;--hs:#FFC98A;--hn:#9CCBFF;--hf:#CDB9FF}
+.wrap.wide{max-width:1480px}
+.wshead{display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.wstitle{flex:1;min-width:220px}
+.wstitle h1{font-size:1.45rem;margin:0}
+.wstitle p{margin:2px 0 0;color:var(--muted);font-size:.9rem;max-width:110ch}
+.ws{display:block}
+.rail{flex-direction:row;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;max-height:none;overflow:visible;margin-bottom:14px}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+.rail .step{min-width:40px;height:40px;min-height:40px;padding:0 6px;justify-content:center;border:1px solid var(--border2);background:var(--surface);border-radius:10px;font-weight:700;font-size:.9rem;color:var(--muted);font-variant-numeric:tabular-nums;transition:background .15s,border-color .15s,color .15s}
+.rail .step.quiz{padding:0 14px}
+.rail .step:hover{background:var(--surface);border-color:var(--primary);color:var(--text)}
+.rail .step.ok{background:var(--primary-soft);border-color:transparent;color:var(--primary-text)}
+.rail .step.peek{background:var(--amber-soft);border-color:transparent;color:var(--amber-text)}
+.rail .step.try{border-color:var(--amber)}
+.rail .step[aria-current="true"]{background:var(--primary);border-color:var(--primary);color:var(--on-primary);box-shadow:none}
+.stepsum{display:flex;align-items:center;gap:10px;font-size:.84rem;font-weight:650;color:var(--muted);white-space:nowrap}
+.stepsum .bar{width:140px}
+.psplit{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px;align-items:start}
+.qside{padding:20px 22px}
+.wside{display:grid;gap:12px;min-width:0}
+.qno{font-size:.95rem;margin:0;color:var(--muted);font-weight:700}
+.qtextp{font-family:var(--head);font-size:1.22rem;font-weight:700;line-height:1.45;margin:8px 0 18px;white-space:pre-wrap;letter-spacing:-.005em}
+.qtextp.long{font-family:var(--font);font-size:1rem;font-weight:500;line-height:1.6}
+.lvlchip.lE{background:var(--primary-soft);color:var(--primary-text)}.lvlchip.lM{background:var(--amber-soft);color:var(--amber-text)}.lvlchip.lH{background:var(--danger-soft);color:var(--danger)}
+.edwin{border-radius:14px;overflow:hidden;background:var(--ed-bg);color:var(--ed-text);box-shadow:var(--shadow2)}
+.edwin:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 45%,transparent),var(--shadow2)}
+.edbar{display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--ed-bar);font-size:.84rem}
+.edbar svg{color:var(--hk)}
+.edkey{margin-left:auto;color:var(--ed-dim);font-size:.78rem}
+.edreset{border:0;background:transparent;color:var(--ed-dim);font-weight:650;font-size:.8rem;padding:6px 10px;border-radius:8px;cursor:pointer;min-height:32px}
+.edreset:hover{background:var(--ed-line);color:var(--ed-text)}
+.edwin .ed{border:0;border-radius:0;background:transparent;box-shadow:none;min-height:190px;grid-template-columns:auto minmax(0,1fr)}
+.edwin .ed-gut{background:transparent;color:var(--ed-dim);border-right:1px solid var(--ed-line);padding:14px 10px;font-size:.92rem;line-height:1.65}
+.ed-code{position:relative;display:grid;min-width:0}
+.ed-hl,.edwin .ed-ta{grid-area:1/1;margin:0;padding:14px;font-family:var(--mono);font-size:.92rem;line-height:1.65;letter-spacing:0;white-space:pre;tab-size:4;box-sizing:border-box}
+.ed-hl{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:var(--ed-text)}
+.edwin .ed-ta{position:relative;color:transparent;caret-color:var(--ed-text);min-height:190px;width:100%}
+.edwin .ed-ta::selection{background:rgba(94,227,176,.28);color:transparent}
+.hk{color:var(--hk);font-weight:500}.hs{color:var(--hs)}.hn{color:var(--hn)}.hf{color:var(--hf)}.hc{color:var(--ed-dim)}
+.acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.acts .grow{flex:1}
+.outwin{border:1px solid var(--border);border-radius:14px;background:var(--surface);overflow:hidden}
+.outtabs{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid var(--border);background:var(--surface2)}
+.outtabs button{border:0;border-bottom:2px solid transparent;background:transparent;padding:10px;font-weight:650;font-size:.84rem;color:var(--muted);cursor:pointer;min-height:40px}
+.outtabs button[aria-pressed="true"]{color:var(--text);border-color:var(--primary)}
+.outwin .out{border:0;border-radius:0;background:transparent;min-height:96px}
+.outwin .out[hidden]{display:none}
+.outwin .tblwrap{max-height:300px}
+.outidle{display:flex;align-items:center;justify-content:center;gap:10px;min-height:72px;color:var(--muted);font-size:.88rem}
+.hintbox:not(:empty){margin:0}
+.verdict .vnext{margin-left:auto}
+table.tbl.dbt td{font-size:.79rem}table.tbl.dbt th code{font-size:.8rem}
+/* tables panel inside the question card: no second box, types in colour */
+.qside .dbp{border:0;border-top:1px solid var(--border);border-radius:0;padding:16px 0 0;margin:0}
+table.dbt th .tnumber{color:var(--info)}table.dbt th .tdate{color:var(--c-python)}
+table.tbl.dbt th,table.tbl.dbt td{padding:7px 10px}
+.qside .dbtabs{gap:5px}.qside .dbtabs .chip.pick{font-size:.75rem;padding:6px 9px}
+.wside>div:empty{display:none}
+@media (max-width:1180px){.psplit{grid-template-columns:minmax(0,1fr)}.stepsum .bar{width:90px}}
+
 </style>
 </head>
 <body>
@@ -428,7 +520,7 @@ html[data-theme="dark"] .fslot.on{border-color:#0369a1}
 <script>
 'use strict';
 /* ===== DA Journey v2 ===== */
-const APP_VER='2027.01.01-3';
+const APP_VER='2027.01.02-1';
 const CFG={
  CLIENT_ID:'331264298614-jr5f5ib5o7jkaqrbs3k7nla4gm7lsrv2.apps.googleusercontent.com', // set after the "DA Journey" Google Cloud project is created
  OWNER_H:'e3f2701c4914321da0c06ace2cb5fad3a3b71419d9da7f3de73f83a503bdaa1b', // SHA-256 of the owner's Google email (same owner as Hunter System)
@@ -1079,10 +1171,16 @@ const Grade={
   const a=v.toLowerCase().replace(/\s+/g,' '),b=String(it.ans).toLowerCase().replace(/\s+/g,' ');return{ok:a===b}}};
 
 /* ---------- code editor (textarea + line gutter) ---------- */
+const HL_SQL=/(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^']|'')*'?|"[^"\n]*"?)|\b(\d+(?:\.\d+)?)\b|\b(SELECT|FROM|WHERE|AND|OR|NOT|IN|IS|NULL|LIKE|BETWEEN|AS|DISTINCT|ORDER|GROUP|BY|ASC|DESC|LIMIT|OFFSET|HAVING|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|CROSS|ON|USING|UNION|ALL|EXISTS|CASE|WHEN|THEN|ELSE|END|WITH|OVER|PARTITION|ROWS|RANGE|PRECEDING|FOLLOWING|CURRENT|ROW|UNBOUNDED|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|DROP|ALTER|PRIMARY|FOREIGN|KEY|REFERENCES|DEFAULT|INTEGER|TEXT|REAL)\b|\b([A-Za-z_]\w*)(?=\s*\()/gi;
+const HL_PY=/(#[^\n]*)|("{3}[\s\S]*?(?:"{3}|$)|'{3}[\s\S]*?(?:'{3}|$)|[rbfRBF]?'(?:\\.|[^'\\\n])*'?|[rbfRBF]?"(?:\\.|[^"\\\n])*"?)|\b(\d+(?:\.\d+)?)\b|\b(False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)\b|\b([A-Za-z_]\w*)(?=\s*\()/g;
+function paintCode(el,src,sql){const re=sql?HL_SQL:HL_PY;re.lastIndex=0;el.textContent='';let at=0,m;const cl=['hc','hs','hn','hk','hf'];
+ while((m=re.exec(src))){if(!m[0]){re.lastIndex++;continue}if(m.index>at)el.append(src.slice(at,m.index));const sp=document.createElement('span');sp.className=cl[m.slice(1).findIndex(x=>x!==undefined)];sp.textContent=m[0];el.append(sp);at=m.index+m[0].length}
+ el.append(src.slice(at)+'\n')}
 function makeEditor(initial,o={}){const ta=h('textarea',{class:'ed-ta',spellcheck:'false',autocapitalize:'off',autocomplete:'off',autocorrect:'off',wrap:'off','aria-label':o.label||'Code editor'});
- ta.value=initial||'';const gut=h('div',{class:'ed-gut','aria-hidden':'true'});const wrap=h('div',{class:'ed'},gut,ta);
- const lines=()=>{const n=ta.value.split('\n').length;let s='';for(let i=1;i<=n;i++)s+=i+'\n';gut.textContent=s};
- ta.addEventListener('scroll',()=>{gut.scrollTop=ta.scrollTop});
+ ta.value=initial||'';const gut=h('div',{class:'ed-gut','aria-hidden':'true'});const hl=h('pre',{class:'ed-hl','aria-hidden':'true'});const wrap=h('div',{class:'ed'},gut,h('div',{class:'ed-code'},hl,ta));
+ const lines=()=>{const n=ta.value.split('\n').length;let s='';for(let i=1;i<=n;i++)s+=i+'\n';gut.textContent=s;paintCode(hl,ta.value,!!o.sql);sync()};
+ const sync=()=>{gut.scrollTop=hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scrollLeft};
+ ta.addEventListener('scroll',sync);
  ta.addEventListener('input',()=>{lines();o.onChange&&o.onChange(ta.value)});
  ta.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();o.onRun&&o.onRun();return}
   const s=ta.selectionStart,en=ta.selectionEnd,v=ta.value;
@@ -1400,6 +1498,7 @@ function resourcesView(){const box=h('div',{});const q=h('input',{class:'input',
 /* ---------- set workspace ---------- */
 function backLink(taskId){if(taskId&&IX.task[taskId]){const d=IX.task[taskId].d;computeSchedule();const sl=SCHED.groupSlot[d.id];return h('a',{class:'btn ghost sm',href:!sl||sl.kind==='today'?'#/today':'#/day/'+sl.n},ic('left','sm'),sl&&sl.kind!=='today'?'Day '+sl.n:'Today')}return h('a',{class:'btn ghost sm',href:'#/practice/'+(ui.libTab||'python')},ic('left','sm'),'Practice')}
 function viewSet(id,taskId){const s=IX.set[id];if(!s)return h('p',{class:'empty',text:'Set not found.'});const t=taskId&&IX.task[taskId]?IX.task[taskId].t:null;
+ if(s.kind==='code')return h('div',{class:'wrap wide'},h('div',{class:'wshead'},backLink(taskId),h('div',{class:'wstitle'},h('h1',{text:s.title}),s.intro?h('p',{text:s.intro}):null),/mock/.test(s.id)?mockTimer(s.id):null),codeWorkspace(s,t));
  const wrap=h('div',{class:'wrap'});
  add(wrap,[h('div',{class:'row',style:{marginBottom:'8px'}},backLink(taskId)),h('div',{class:'pagehead'},h('div',{},h('div',{class:'row wrap'},chip(s.subject==='quiz'?'career':s.subject),t?h('span',{class:'chip plain',text:'Task: '+t.t.slice(0,60)}):null),h('h1',{style:{marginTop:'8px'},text:s.title}),s.intro?h('p',{text:s.intro}):null),
   /mock/.test(s.id)?mockTimer(s.id):null)]);
@@ -1408,7 +1507,7 @@ function viewSet(id,taskId){const s=IX.set[id];if(!s)return h('p',{class:'empty'
   add(wrap,[h('div',{class:'note row wrap between',style:{marginBottom:'14px'}},h('span',{},ic('file','sm'),' ',s.file),h('a',{class:'btn sm',href:repo,target:'_blank',rel:'noopener'},ic('download','sm'),'Practice files (GitHub)'))])}
  if(s.kind==='drill')add(wrap,[drillView(s,t)]);
  else if(s.kind==='quiz')add(wrap,[quizView(s)]);
- else add(wrap,[codeWorkspace(s,t)]);return wrap}
+ return wrap}
 function mockTimer(id){const key='daj-mock-'+id;const box=h('div',{class:'card',style:{padding:'12px 16px'}});
  const draw=()=>{box.innerHTML='';const st=+localStorage.getItem(key)||0;if(!st){add(box,[h('button',{class:'btn primary',onclick:()=>{localStorage.setItem(key,Date.now());draw()}},ic('timer','sm'),'60-min timer start')]);return}
   const left=60*60*1000-(Date.now()-st);const lbl=h('b',{style:{fontVariantNumeric:'tabular-nums',fontSize:'1.2rem'}});
@@ -1417,51 +1516,93 @@ function mockTimer(id){const key='daj-mock-'+id;const box=h('div',{class:'card',
 function setPrac(id,patch){S.prac[id]=Object.assign({tries:0},S.prac[id]||{},patch,{t:now()})}
 function codeWorkspace(s,task){const probs=(s.problems||[]).map((p,i)=>({p,i})).filter(x=>!task||!task.idx||task.idx.includes(x.i));const hasQuiz=s.quiz&&s.quiz.length&&(!task||!task.idx);
  const key='ws-'+s.id+(task?task.id:'');let cur=ui[key]!=null?ui[key]:(probs.findIndex(x=>!itemResolved(x.p.id)));if(cur<0)cur=probs.length?0:'quiz';if(!probs.length)cur='quiz';
- const rail=h('nav',{class:'rail','aria-label':'Problems'});const main=h('div',{class:'stack'});
- const drawRail=()=>{rail.innerHTML='';probs.forEach((x,k)=>{const ps=S.prac[x.p.id]||{};const dc=ps.ok?'ok':ps.peeked?'peek':ps.tries?'try':'';
-   add(rail,[h('button',{'aria-current':String(cur===k),onclick:()=>{cur=k;ui[key]=k;drawRail();drawMain()}},h('span',{class:'dot '+dc}),'Problem '+(x.i+1),h('span',{class:'lvlchip',style:{marginLeft:'auto'},text:x.p.lvl||''}))])});
-  if(hasQuiz){const q=S.quiz[s.id];add(rail,[h('button',{'aria-current':String(cur==='quiz'),onclick:()=>{cur='quiz';ui[key]='quiz';drawRail();drawMain()}},h('span',{class:'dot '+(q?'ok':'')}),'Quiz ('+s.quiz.length+')',q?h('span',{class:'lvlchip',style:{marginLeft:'auto'},text:q.best+'/'+q.total}):null)])}
-  const solved=probs.filter(x=>S.prac[x.p.id]&&S.prac[x.p.id].ok).length;add(rail,[h('div',{class:'tiny muted',style:{padding:'8px 10px'},text:solved+'/'+probs.length+' solved · green = solved, amber = solution viewed'})])};
+ const rail=h('nav',{class:'rail','aria-label':'Problems'});const main=h('div',{});
+ const LV={E:'easy',M:'medium',H:'hard',C:'challenge'};
+ const drawRail=()=>{rail.innerHTML='';const steps=h('div',{class:'steps'});probs.forEach((x,k)=>{const ps=S.prac[x.p.id]||{};const dc=ps.ok?'ok':ps.peeked?'peek':ps.tries?'try':'';
+   const st={ok:'solved',peek:'solution viewed',try:'tried, not solved'}[dc]||'not started';
+   add(steps,[h('button',{class:'step '+dc,'aria-current':String(cur===k),'aria-label':'Problem '+(x.i+1)+', '+(LV[x.p.lvl]||'')+', '+st,title:(x.p.lvl&&LV[x.p.lvl]?LV[x.p.lvl][0].toUpperCase()+LV[x.p.lvl].slice(1)+', ':'')+st,onclick:()=>{cur=k;ui[key]=k;drawRail();drawMain()}},dc==='ok'&&cur!==k?ic('check','sm'):String(x.i+1))])});
+  if(hasQuiz){const q=S.quiz[s.id];add(steps,[h('button',{class:'step quiz '+(q?'ok':''),'aria-current':String(cur==='quiz'),onclick:()=>{cur='quiz';ui[key]='quiz';drawRail();drawMain()}},'Quiz'+(q?' '+q.best+'/'+q.total:''))])}
+  const solved=probs.filter(x=>S.prac[x.p.id]&&S.prac[x.p.id].ok).length;
+  add(rail,[steps,probs.length?h('div',{class:'stepsum'},h('span',{text:solved+' of '+probs.length+' solved'}),h('div',{class:'bar'},h('i',{style:{width:solved/probs.length*100+'%'}}))):null])};
  const drawMain=()=>{main.innerHTML='';if(cur==='quiz'){add(main,[quizView(s)]);return}const x=probs[cur];add(main,[problemView(s,x.p,x.i,()=>{drawRail();autoComplete(s.id)},()=>{if(cur<probs.length-1){cur++;ui[key]=cur;drawRail();drawMain();window.scrollTo({top:0,behavior:'smooth'})}else if(hasQuiz){cur='quiz';drawRail();drawMain()}},cur===probs.length-1&&!hasQuiz)])};
  drawRail();drawMain();return h('div',{class:'ws'},rail,main)}
+/* ---------- SQL tables panel (2 Jan 2027): data comes from build/sql_panel.py, which reads it from the database the query runs on ---------- */
+function dbPanel(p){const db=C.dbs[p.dbv],names=db.tables.map(t=>t.name);
+ const done=()=>{const s=S.prac[p.id]||{};return !!(p.rel&&(s.ok||s.peeked))};/* finding the key is the JOIN skill: the links show only after the problem is solved */
+ ui.db=ui.db||{};const mem=ui.db[p.dbv]=ui.db[p.dbv]||{};
+ if(p.tab&&mem.for!==p.id){mem.tab=p.tab;mem.map=false}if(mem.for!==p.id)mem.map=false;mem.for=p.id;if(!names.includes(mem.tab))mem.tab=names[0];
+ const box=h('section',{class:'dbp','aria-label':'Tables of this database'});
+ const pick=(on,txt,fn)=>h('button',{class:'chip pick'+(on?' on':''),'aria-pressed':String(on),onclick:fn,text:txt});
+ const draw=f=>{box.innerHTML='';const t=db.tables.find(x=>x.name===mem.tab);const go=(k,v)=>()=>{mem[k]=v;draw(k+v)};
+  add(box,[h('div',{class:'row between wrap'},h('div',{class:'dbname'},ic('db','sm'),h('span',{class:'muted',text:'Database:'}),h('code',{text:db.title}),h('span',{class:'muted',text:'('+plural(names.length,'table')+')'})),
+   done()?h('div',{class:'row',style:{gap:'6px'}},pick(!mem.map,'Tables',go('map',false)),pick(!!mem.map,'Relationships',go('map',true))):null)]);
+  if(mem.map&&done())add(box,[relMap(db,p.rel)]);
+  else add(box,[h('div',{class:'dbtabs'},names.map(n=>pick(n===t.name,n,go('tab',n)))),
+   h('div',{class:'dbname'},ic('table','sm'),h('span',{class:'muted',text:'Table:'}),h('code',{text:t.name}),h('span',{class:'muted',text:'('+plural(t.rows,'row')+', '+plural(t.cols.length,'column')+')'})),
+   h('div',{class:'tblwrap'},h('table',{class:'tbl dbt'},h('thead',{},h('tr',{},t.cols.map(c=>h('th',{class:c[1]==='number'?'num':'',scope:'col'},h('code',{text:c[0]}),h('span',{class:'t'+c[1],text:c[1]}),c[2]==='Primary key'?h('span',{class:'key',text:c[2]}):null)))),
+    h('tbody',{},t.top.map(r=>h('tr',{},r.map((v,i)=>h('td',{class:(t.cols[i][1]==='number'?'num':'')+(v===null?' muted':''),text:v===null?'NULL':String(v)}))))))),
+   h('p',{class:'tiny muted',text:'First '+t.top.length+' rows. To see the whole table, run SELECT * FROM '+t.name+';'})]);
+  if(p.dates)add(box,[h('p',{class:'tiny muted',text:db.dates})]);
+  if(f!=null){const b=[...box.querySelectorAll('button')].find(x=>x.textContent===({mapfalse:'Tables',maptrue:'Relationships'}[f]||mem.tab));if(b)b.focus()}};
+ box.refresh=()=>draw();draw();return box}
+function relMap(db,rel){const links=db.links.filter(l=>rel.includes(l[0])),used=links.flatMap(l=>[l[0],l[1]]);
+ const W=140,G=22,H=24,NS='http://www.w3.org/2000/svg';const keys=t=>db.tables.find(x=>x.name===t).cols.filter(c=>used.includes(t+'.'+c[0]));
+ const layout=db.layout.map(r=>r.filter(t=>t&&keys(t).length)).filter(r=>r.length);
+ const pos={};let y=1,X=0;layout.forEach(r=>{let m=0;r.forEach((t,i)=>{pos[t]={x:1+i*(W+G),y};m=Math.max(m,keys(t).length);X=Math.max(X,pos[t].x+W)});y+=34+m*H+24});
+ const S=(n,a,...k)=>{const e=document.createElementNS(NS,n);for(const q in a)e.setAttribute(q,a[q]);k.forEach(c=>e.append(c));return e};
+ const at=c=>{const [t,col]=c.split('.');return{t,...pos[t],row:pos[t].y+34+keys(t).findIndex(k=>k[0]===col)*H+H/2-3}};
+ const svg=S('svg',{viewBox:`0 0 ${X+1} ${y-22}`,class:'relmap',style:`max-width:${X+1}px;min-width:0`,role:'img','aria-label':'Map of the tables: '+links.map(l=>l[0]+' points to '+l[1]).join(', ')});
+ links.forEach(([a,b])=>{const A=at(a),B=at(b);if(A.t===B.t)return;const L=A.x<B.x?A:B,R=A.x<B.x?B:A;const x1=L.x+W,x2=R.x,m=(x1+x2)/2;svg.append(S('path',{d:`M${x1} ${L.row}H${m}V${R.row}H${x2}`,class:'rl'}))});
+ Object.entries(pos).forEach(([t,q])=>{const k=keys(t);svg.append(S('rect',{x:q.x,y:q.y,width:W,height:34+k.length*H,rx:8,class:'rb'}),S('text',{x:q.x+12,y:q.y+22,class:'rt'},t));
+  k.forEach((c,i)=>{const ty=q.y+34+i*H+H/2+2;svg.append(S('text',{x:q.x+12,y:ty,class:'rc'},c[0]),S('text',{x:q.x+W-12,y:ty,class:'rk','text-anchor':'end'},c[2].startsWith('P')?'PK':'FK'))})});
+ return h('div',{},h('div',{class:'relwrap'},svg),h('ul',{class:'rellist'},links.map(l=>h('li',{},h('code',{text:l[0]}),' points to ',h('code',{text:l[1]}),'. '+l[2]))),
+  h('p',{class:'tiny muted',text:'PK = primary key, unique for every row. FK = foreign key, points to a row in another table'+(links.some(l=>l[0].split('.')[0]===l[1].split('.')[0])?' or in the same one':'')+'. These are the links this answer uses.'}))}
 function sqlSetup(p){return p.setup||(p.db&&C.dbs[p.db]?C.dbs[p.db].setup:'')}
-function problemView(s,p,i,onChange,onNext,isLast){const isSql=p.kind==='sql';const ps=S.prac[p.id]||{};const card=h('div',{class:'card'});
- add(card,[h('div',{class:'row between wrap'},h('div',{class:'row'},h('h3',{style:{margin:0},text:'Problem '+(i+1)}),h('span',{class:'lvlchip',text:{E:'Easy',M:'Medium',H:'Hard',C:'Challenge'}[p.lvl]||p.lvl||''}),p.est?h('span',{class:'est',text:'~'+p.est+' min'}):null),
+function problemView(s,p,i,onChange,onNext,isLast){const isSql=p.kind==='sql';const ps=S.prac[p.id]||{};const card=h('section',{class:'card qside','aria-label':'Question'}),work=h('section',{class:'wside','aria-label':'Your answer'});
+ add(card,[h('div',{class:'row between wrap'},h('div',{class:'row'},h('h2',{class:'qno',text:'Problem '+(i+1)}),p.lvl?h('span',{class:'lvlchip l'+p.lvl,text:{E:'Easy',M:'Medium',H:'Hard',C:'Challenge'}[p.lvl]||p.lvl}):null,p.est?h('span',{class:'est',text:'~'+p.est+' min'}):null),
   ps.ok?h('span',{class:'chip ok'},ic('check','sm'),'Solved'+(ps.peeked?' (after peek)':'')):ps.peeked?h('span',{class:'chip warn'},ic('eye','sm'),'Solution viewed'):null),
-  h('p',{style:{whiteSpace:'pre-wrap',margin:'10px 0'},text:p.t})]);
+  h('p',{class:'qtextp'+(p.t.length>260?' long':''),text:p.t})]);
  if(p.from)add(card,[h('p',{class:'tiny muted',text:p.from})]);
- if(isSql&&p.db&&C.dbs[p.db])add(card,[h('details',{class:'mini'},h('summary',{text:'Tables (shop database)'}),h('pre',{class:'code',text:C.dbs[p.db].schema}),h('p',{class:'tiny muted',text:C.dbs[p.db].note}))]);
+ const panel=isSql&&C.dbs[p.dbv]?dbPanel(p):null;if(panel)add(card,[panel]);
  const fn=Object.keys(p.files||{});if(fn.length)add(card,[h('details',{class:'mini'},h('summary',{text:'Files available to your code: '+fn.join(', ')}),fn.map(f=>h('div',{},h('b',{class:'small',text:f}),h('pre',{class:'code',text:String(p.files[f]).slice(0,1200)+(String(p.files[f]).length>1200?'\n…':'')}))))]);
  if(p.terminal)add(card,[h('div',{class:'note amber small',text:'Do this problem in the VS Code terminal (it needs pip, which the browser runner does not have). Tick the criteria to mark it solved.'})]);
  let stdin=null;if(!isSql&&p.stdin!=null){stdin=h('textarea',{class:'input',rows:'2','aria-label':'Input for input()',style:{fontFamily:'var(--mono)',fontSize:'.84rem'}});stdin.value=p.stdin}
  const ed=makeEditor(ps.code!=null?ps.code:(p.code||''),{sql:isSql,label:isSql?'SQL editor':'Python editor',onChange:v=>{S.prac[p.id]=Object.assign({tries:0},S.prac[p.id]||{},{code:v,t:now()});clearTimeout(ui.codeT);ui.codeT=setTimeout(save,800)},onRun:()=>run(false)});
- const out=h('div',{class:'out','aria-live':'polite'},h('p',{class:'muted small',style:{margin:0},text:(isSql?'Run':'Run')+' shows the output; Submit checks it. Shortcut: Ctrl+Enter = Run.'}));
- const runB=h('button',{class:'btn',onclick:()=>run(false)},ic('play','sm'),'Run');const subB=h('button',{class:'btn primary',onclick:()=>run(true)},ic('check','sm'),'Submit');
- const busy=(b,m)=>{runB.disabled=subB.disabled=b;if(b){out.innerHTML='';add(out,[h('div',{class:'row muted small'},h('div',{class:'spin',style:{width:'18px',height:'18px',margin:0,borderWidth:'2px'}}),m||'Running…')])}};
+ const idle=()=>h('div',{class:'outidle'},ic('play'),h('span',{},'Run shows the result of your '+(isSql?'query':'code')+'. Submit checks it.'));
+ const out=h('div',{class:'out','aria-live':'polite'},idle());const hasEx=p.auto&&p.ex!=null;
+ const exBox=hasEx?h('div',{class:'out',hidden:true},isSql?resultTable(p.ex.cols,p.ex.rows):h('pre',{class:'code',text:p.ex})):null;
+ const tabO=h('button',{'aria-pressed':'true',onclick:()=>outTab(false)},'Your output'),tabE=hasEx?h('button',{'aria-pressed':'false',onclick:()=>outTab(true)},'Expected output'):null;
+ const outTab=e=>{if(!hasEx)return;out.hidden=e;exBox.hidden=!e;tabO.setAttribute('aria-pressed',String(!e));tabE.setAttribute('aria-pressed',String(e))};
+ const runB=h('button',{class:'btn',title:'Ctrl + Enter',onclick:()=>run(false)},ic('play','sm'),'Run');const subB=h('button',{class:'btn primary',onclick:()=>run(true)},ic('check','sm'),'Submit');
+ const busy=(b,m)=>{if(b)outTab(false);runB.disabled=subB.disabled=b;if(b){out.innerHTML='';add(out,[h('div',{class:'row muted small'},h('div',{class:'spin',style:{width:'18px',height:'18px',margin:0,borderWidth:'2px'}}),m||'Running…')])}};
  function showRes(r){if(isSql&&r.sql){if(r.sql.error){add(out,[h('pre',{class:'stderr',text:r.sql.error})]);return}if(r.sql.none){add(out,[h('p',{class:'muted',text:'The query ran but returned no table.'})]);return}add(out,[resultTable(r.sql.cols,r.sql.rows)]);return}
   if(r.stdout)add(out,[h('pre',{text:r.stdout})]);if(r.stderr)add(out,[h('pre',{class:'stderr',text:r.stderr})]);if(!r.stdout&&!r.stderr)add(out,[h('p',{class:'muted',text:'(nothing was printed)'})])}
  function run(submit){const code=ed.get();if(!code.trim()){toast('Write some code first');return}busy(true,Runner.state==='ready'?'Running…':'Loading the Python runner (first time ~10-20 s)…');
   const pr=isSql?Runner.runSql(sqlSetup(p),code,p.check):Runner.runPy(p,{code,stdin:submit?p.stdin:(stdin?stdin.value:p.stdin),args:p.args,files:p.files,onStatus:t=>{out.innerHTML='';add(out,[h('p',{class:'muted small',text:t})])}});
-  pr.then(r=>{busy(false);out.innerHTML='';if(!submit||!p.auto){showRes(r);return}
-   let g;if(isSql)g=Grade.sql(p,r.sql);else if(r.timeout||(r.stderr&&!r.stdout))g={ok:false,msg:r.timeout?'Timed out.':'Your code raised an error: read the red message.'};else g=Grade.py(p,r.stdout);
+  pr.then(r=>{busy(false);out.innerHTML='';
+   if(/^Runner not available/.test(r.stderr||'')){add(out,[h('p',{class:'small',style:{margin:0},text:'The code runner did not load, so nothing was checked and this try does not count. Check your internet connection, then run it again.'})]);return}
+   if(!submit||!p.auto){showRes(r);return}
+   let g;if(isSql&&r.sql&&r.sql.error)g={ok:false,msg:'Your query has an error. Read the message below.'};else if(isSql)g=Grade.sql(p,r.sql);else if(r.timeout||(r.stderr&&!r.stdout))g={ok:false,msg:r.timeout?'Timed out.':'Your code raised an error: read the red message.'};else g=Grade.py(p,r.stdout);
    const prev=S.prac[p.id]||{};setPrac(p.id,{tries:(prev.tries||0)+1,ok:prev.ok||g.ok,code});save();checkLevelUp();
-   Sfx.play(g.ok?'correct':'wrong');add(out,[h('div',{class:'verdict '+(g.ok?'ok':'bad')+' pop2'},ic(g.ok?'check':'x'),g.ok?'Correct!'+(g.note?' '+g.note:''):(g.msg||'The output does not match the expected output.'))]);showRes(r);
+   Sfx.play(g.ok?'correct':'wrong');add(out,[h('div',{class:'verdict '+(g.ok?'ok':'bad')+' pop2'},ic(g.ok?'check':'x'),h('span',{},g.ok?'Correct!'+(g.note?' '+g.note:''):(g.msg||'The output does not match the expected output.')),
+    !g.ok?null:isLast?h('span',{class:'vnext small',text:'Last problem in this set.'}):h('button',{class:'btn primary sm vnext',onclick:onNext},'Next problem',ic('right','sm')))]);showRes(r);
    if(!isSql&&!g.ok&&r.stdout!=null&&!r.timeout)add(out,[diffBlock(p.ex,r.stdout)]);
-   if(g.ok)add(out,[h('div',{class:'row',style:{marginTop:'10px'}},isLast?h('span',{class:'muted small',text:'Last problem in this set.'}):h('button',{class:'btn primary',onclick:onNext},'Next problem',ic('right','sm')))]);
-   onChange()})}
- add(card,[stdin?h('div',{class:'field',style:{marginBottom:'10px'}},h('label',{text:'Input (for input(), one line per input)'}),stdin):null,ed.el]);
- const resetB=h('button',{class:'btn ghost sm',onclick:()=>confirmBox('Reset to the starter code?','Your code will be removed.','Reset',()=>ed.set(p.code||''),true)},'Reset');
- const hintBox=h('div',{});const solBox=h('div',{});
- const hintB=p.hint?h('button',{class:'btn ghost sm',onclick:()=>{hintBox.innerHTML='';add(hintBox,[h('div',{class:'note amber small'},ic('bulb','sm'),' ',p.hint)])}},ic('bulb','sm'),'Hint'):null;
+   if(panel)panel.refresh();onChange()})}
+ const resetB=h('button',{class:'edreset',onclick:()=>confirmBox('Reset to the starter code?','Your code will be removed.','Reset',()=>ed.set(p.code||''),true)},'Reset');
+ const hintBox=h('div',{class:'hintbox','aria-live':'polite'});const solBox=h('div',{});
+ const hints=[p.hint,p.hint2].filter(Boolean);let hintN=0;const hintL=h('span',{text:'Hint'});
+ const hintB=hints.length?h('button',{class:'btn ghost sm',onclick:()=>{if(hintN>=hints.length)return;add(hintBox,[h('div',{class:'note amber small hintrow'},ic('bulb','sm'),h('span',{},hints.length>1?h('b',{text:'Hint '+(hintN+1)+': '}):null,hints[hintN]))]);hintN++;
+  if(hintN<hints.length)hintL.textContent='Next hint';else{hintL.textContent=hints.length>1?'Both hints shown':'Hint shown';hintB.setAttribute('aria-disabled','true')}}},ic('bulb','sm'),hintL):null;
  const solB=h('button',{class:'btn ghost sm',onclick:()=>{const show=()=>{solBox.innerHTML='';add(solBox,[h('pre',{class:'code',text:p.sol}),h('p',{class:'tiny muted',text:'Now close the solution, write it again yourself, then Submit.'})])};
-  if((S.prac[p.id]||{}).peeked||(S.prac[p.id]||{}).ok){show();return}confirmBox('View the solution?','This problem will be marked "solution viewed" (amber). Try the hint first.','Show solution',()=>{setPrac(p.id,{peeked:true});save();show();onChange()})}},ic('eye','sm'),'Solution');
- if(p.auto)add(card,[h('div',{class:'row wrap',style:{margin:'12px 0'}},runB,subB,hintB,solB,resetB)]);
+  if((S.prac[p.id]||{}).peeked||(S.prac[p.id]||{}).ok){show();return}confirmBox('View the solution?','This problem will be marked "solution viewed" (amber). Try the hint first.','Show solution',()=>{setPrac(p.id,{peeked:true});save();show();if(panel)panel.refresh();onChange()})}},ic('eye','sm'),'Solution');
+ add(work,[stdin?h('div',{class:'field'},h('label',{text:'Input (for input(), one line per input)'}),stdin):null,
+  h('div',{class:'edwin'},h('div',{class:'edbar'},ic(isSql?'db':'code','sm'),h('b',{text:isSql?'SQL query':'Python code'}),h('span',{class:'edkey',text:'Ctrl + Enter to run'}),resetB),ed.el)]);
+ if(p.auto)add(work,[h('div',{class:'acts'},runB,subB,h('span',{class:'grow'}),hintB,solB)]);
  else{const crit=p.crit||[];const box=h('div',{class:'stack',style:{margin:'12px 0'}});const state=(S.prac[p.id]||{}).crit||{};
   add(box,[h('b',{class:'small',text:'Self-check criteria (solved when all are ticked):'}),crit.map((c,k)=>{const cb=h('button',{class:'check'+(state[k]?' on':''),'aria-pressed':String(!!state[k]),'aria-label':c,onclick:()=>{const cs=Object.assign({},(S.prac[p.id]||{}).crit||{});cs[k]=!cs[k];const all=crit.every((_,j)=>cs[j]);setPrac(p.id,{crit:cs,ok:all,tries:1});save();onChange();rerender()}},ic('check','sm'));return h('div',{class:'checkrow'},cb,h('span',{text:c}))}),
-   h('div',{class:'row wrap'},p.terminal?null:runB,hintB,solB)]);add(card,[box])}
- add(card,[hintBox,solBox,out]);
- if(p.auto&&p.ex!=null)add(card,[h('details',{class:'mini',style:{marginTop:'10px'}},h('summary',{text:'Expected output'}),isSql?resultTable(p.ex.cols,p.ex.rows):h('pre',{class:'code',text:p.ex}))]);
- return card}
+   h('div',{class:'acts'},p.terminal?null:runB,h('span',{class:'grow'}),hintB,solB)]);add(work,[box])}
+ add(work,[hintBox,solBox,h('div',{class:'outwin'},h('div',{class:'outtabs'},tabO,tabE),out,exBox)]);
+ return h('div',{class:'psplit'},card,work)}
 function resultTable(cols,rows){return h('div',{class:'tblwrap'},h('table',{class:'tbl'},h('thead',{},h('tr',{},cols.map(c=>h('th',{text:c})))),h('tbody',{},rows.slice(0,200).map(r=>h('tr',{},r.map(v=>h('td',{text:v===null?'NULL':String(v)})))))),rows.length>200?h('p',{class:'tiny muted',style:{padding:'6px 10px'},text:rows.length+' rows (showing the first 200)'}):h('p',{class:'tiny muted',style:{padding:'6px 10px',margin:0},text:plural(rows.length,'row')}))}
 function diffBlock(exp,got){const a=Grade.norm(exp).split('\n'),b=Grade.norm(got).split('\n');const n=Math.max(a.length,b.length);const rows=[];for(let i=0;i<n;i++){const ok=a[i]===b[i];rows.push(h('tr',{style:{background:ok?'':'var(--danger-soft)'}},h('td',{text:String(i+1)}),h('td',{text:a[i]==null?'(none)':a[i]}),h('td',{text:b[i]==null?'(none)':b[i]})))}
  return h('details',{class:'mini',open:true,style:{marginTop:'8px'}},h('summary',{text:'Line by line: expected vs your output'}),h('div',{class:'tblwrap'},h('table',{class:'tbl',style:{fontFamily:'var(--mono)'}},h('thead',{},h('tr',{},h('th',{text:'#'}),h('th',{text:'Expected'}),h('th',{text:'Got'}))),h('tbody',{},rows))))}
